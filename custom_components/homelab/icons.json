@@ -1,0 +1,81 @@
+{
+  "entity": {
+    "sensor": {
+      "aircraft": {
+        "default": "mdi:airplane"
+      },
+      "seen_today": {
+        "default": "mdi:airplane-check"
+      },
+      "furthest_today": {
+        "default": "mdi:map-marker-distance"
+      },
+      "record": {
+        "default": "mdi:trophy"
+      },
+      "closest": {
+        "default": "mdi:airplane-marker"
+      },
+      "highest": {
+        "default": "mdi:airplane-takeoff"
+      },
+      "fastest": {
+        "default": "mdi:speedometer"
+      },
+      "military": {
+        "default": "mdi:shield-airplane"
+      },
+      "helicopters": {
+        "default": "mdi:helicopter"
+      },
+      "new_types": {
+        "default": "mdi:star"
+      },
+      "range": {
+        "default": "mdi:radar"
+      },
+      "messages_per_second": {
+        "default": "mdi:message-processing"
+      },
+      "positions_per_second": {
+        "default": "mdi:crosshairs-gps"
+      },
+      "signal": {
+        "default": "mdi:signal"
+      },
+      "noise": {
+        "default": "mdi:waveform"
+      },
+      "strong": {
+        "default": "mdi:signal-cellular-3"
+      },
+      "since": {
+        "default": "mdi:clock-start"
+      },
+      "pressure_change": {
+        "default": "mdi:swap-vertical"
+      },
+      "pressure_trend": {
+        "default": "mdi:trending-up"
+      },
+      "boards_online": {
+        "default": "mdi:view-dashboard"
+      },
+      "boards_total": {
+        "default": "mdi:view-dashboard-outline"
+      },
+      "built": {
+        "default": "mdi:package-variant"
+      },
+      "firmware": {
+        "default": "mdi:chip"
+      },
+      "last_seen": {
+        "default": "mdi:clock-check"
+      },
+      "last_reading": {
+        "default": "mdi:clock-check"
+      }
+    }
+  }
+}

@@ -1,0 +1,210 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "What would you like to add?",
+        "menu_options": {
+          "adsb": "ADS-B receiver",
+          "weather": "Weather station",
+          "tailwind": "Tailwind"
+        }
+      },
+      "adsb": {
+        "title": "ADS-B receiver",
+        "description": "Reads a receiver running readsb, such as ultrafeeder or tar1090.",
+        "data": {
+          "address": "Address"
+        },
+        "data_description": {
+          "address": "Where its map opens, such as 192.168.0.10:8080."
+        }
+      },
+      "weather": {
+        "title": "Weather station",
+        "data": {
+          "address": "Address",
+          "key": "API key"
+        },
+        "data_description": {
+          "address": "The Supabase API that has the station's weather_current function, such as 192.168.0.10:8000.",
+          "key": "The API's public (anon) key."
+        }
+      },
+      "tailwind": {
+        "title": "Tailwind",
+        "data": {
+          "address": "Address",
+          "key": "Board token (optional)",
+          "boards": "Boards (optional)"
+        },
+        "data_description": {
+          "address": "Such as 192.168.0.10:8080. This alone gives how many boards are online.",
+          "key": "Only needed for the boards listed below.",
+          "boards": "Board names to follow one by one, such as kitchen."
+        }
+      },
+      "reconfigure": {
+        "title": "Change {source}",
+        "data": {
+          "address": "Address",
+          "key": "Key or token",
+          "boards": "Boards"
+        }
+      },
+      "reauth_confirm": {
+        "title": "{source} refused the key",
+        "data": {
+          "address": "Address",
+          "key": "Key or token",
+          "boards": "Boards"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No usable answer from that address. Check it opens in a browser on your home network.",
+      "invalid_auth": "That key or token was refused.",
+      "token_needed": "Following boards one by one needs the board token.",
+      "unknown_board": "Tailwind doesn't know one of those boards."
+    },
+    "abort": {
+      "already_configured": "That address is already set up.",
+      "reconfigure_successful": "Saved.",
+      "reauth_successful": "Saved."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "receiving": {
+        "name": "Receiving"
+      },
+      "fresh": {
+        "name": "Reporting"
+      },
+      "online": {
+        "name": "Online"
+      }
+    },
+    "sensor": {
+      "aircraft": {
+        "name": "Aircraft"
+      },
+      "seen_today": {
+        "name": "Seen today"
+      },
+      "furthest_today": {
+        "name": "Furthest today"
+      },
+      "record": {
+        "name": "Furthest ever"
+      },
+      "closest": {
+        "name": "Closest"
+      },
+      "highest": {
+        "name": "Highest"
+      },
+      "fastest": {
+        "name": "Fastest"
+      },
+      "military": {
+        "name": "Military"
+      },
+      "helicopters": {
+        "name": "Helicopters"
+      },
+      "new_types": {
+        "name": "New types today"
+      },
+      "range": {
+        "name": "Range"
+      },
+      "messages_per_second": {
+        "name": "Messages"
+      },
+      "positions_per_second": {
+        "name": "Positions"
+      },
+      "signal": {
+        "name": "Signal"
+      },
+      "noise": {
+        "name": "Noise"
+      },
+      "strong": {
+        "name": "Too-strong signals"
+      },
+      "since": {
+        "name": "Running since"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "high_today": {
+        "name": "High today"
+      },
+      "low_today": {
+        "name": "Low today"
+      },
+      "humidity": {
+        "name": "Humidity"
+      },
+      "pressure": {
+        "name": "Pressure"
+      },
+      "pressure_change": {
+        "name": "Pressure change (3 hours)"
+      },
+      "pressure_trend": {
+        "name": "Pressure trend"
+      },
+      "wind_speed": {
+        "name": "Wind"
+      },
+      "wind_gust": {
+        "name": "Gust"
+      },
+      "gust_today": {
+        "name": "Strongest gust today"
+      },
+      "wind_direction": {
+        "name": "Wind direction"
+      },
+      "rain_today": {
+        "name": "Rain today"
+      },
+      "rain_last_hour": {
+        "name": "Rain in the last hour"
+      },
+      "rain_last_day": {
+        "name": "Rain in the last 24 hours"
+      },
+      "rain_rate": {
+        "name": "Rain rate"
+      },
+      "last_reading": {
+        "name": "Last reading"
+      },
+      "boards_online": {
+        "name": "Boards online"
+      },
+      "boards_total": {
+        "name": "Boards"
+      },
+      "built": {
+        "name": "Built"
+      },
+      "wifi_signal": {
+        "name": "Wi-Fi signal"
+      },
+      "uptime": {
+        "name": "Running for"
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "last_seen": {
+        "name": "Last seen"
+      }
+    }
+  }
+}
