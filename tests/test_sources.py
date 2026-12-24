@@ -10,7 +10,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 
 from custom_components.homelab.const import DOMAIN
 
-from .fixtures import DAILY, HEALTH, STATS, WEATHER, plane
+from .fixtures import DAILY, DIAGNOSTICS, HEALTH, STATS, WEATHER, plane
 
 HOST = "http://10.0.0.2:8080"
 NOW = "2026-12-24T17:00:00+00:00"
@@ -22,17 +22,14 @@ def clock(freezer):
     return freezer
 
 
-def serve(mock, adsb_now=None, weather=WEATHER, boards=True):
+def serve(mock, adsb_now=None, weather=WEATHER):
     mock.clear_requests()
     mock.get(f"{HOST}/data/aircraft.json", json={"now": adsb_now or dt_util.utcnow().timestamp(), "aircraft": [plane(3), plane(90, t="B738")]})
     mock.get(f"{HOST}/data/stats.json", json=STATS)
     mock.get(f"{HOST}/rest/v1/rpc/weather_current", json=weather)
     mock.get(f"{HOST}/rest/v1/rpc/weather_daily?days=2", json=DAILY)
     mock.get(f"{HOST}/healthz", json=HEALTH)
-    if boards:
-        mock.get(f"{HOST}/api/kitchen/isOnline", json={"board": "kitchen", "online": True, "clientCount": 0})
-        mock.get(f"{HOST}/api/kitchen/diagnostics/status", json={"firmwareVersion": "2.2.0", "uptimeMs": 7_200_000, "wifiRssiDbm": -61, "lastSeenAt": "2026-12-24T16:59:00Z"})
-        mock.get(f"{HOST}/api/nope/isOnline", status=404)
+    mock.get(f"{HOST}/api/diagnostics", json=DIAGNOSTICS)
 
 
 async def add(hass, source, user_input):
@@ -113,19 +110,27 @@ async def test_tailwind(hass, aioclient_mock):
     assert hass.states.get("binary_sensor.tailwind_kitchen_online") is None
 
 
-async def test_tailwind_boards(hass, aioclient_mock):
+async def test_tailwind_with_its_token(hass, aioclient_mock, clock):
     serve(aioclient_mock)
-    await add(hass, "tailwind", {"address": HOST, "key": "tok", "boards": ["Kitchen "]})
-    assert hass.states.get("binary_sensor.tailwind_kitchen_online").state == "on"
-    assert hass.states.get("sensor.tailwind_kitchen_firmware").state == "2.2.0"
-    assert hass.states.get("sensor.tailwind_kitchen_running_for").state == "2.0"
+    await add(hass, "tailwind", {"address": HOST, "key": "tok"})
+    assert aioclient_mock.mock_calls[-1][3] == {"Authorization": "Bearer tok"}
+    get = lambda k: hass.states.get(k).state  # noqa: E731
+    assert [get(f"sensor.tailwind_{k}") for k in ("version", "boards_online", "boards")] == ["2026.12.24-7a43d95", "1", "2"]
+    assert get("binary_sensor.tailwind_kitchen_online") == "on" and get("binary_sensor.tailwind_hall_online") == "off"
+    assert [get(f"sensor.tailwind_kitchen_{k}") for k in ("cards", "firmware", "wi_fi_signal", "running_for")] == ["14", "2.2.0", "-61", "2.0"]
+    assert get("sensor.tailwind_hall_cards") == "unknown"
+    # One board goes and another arrives.
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(f"{HOST}/api/diagnostics", json={**DIAGNOSTICS, "boards": [DIAGNOSTICS["boards"][0], {"slug": "loft", "name": "Loft", "online": True, "cards": 3}]})
+    await later(hass, clock, seconds=61)
+    assert get("sensor.tailwind_loft_cards") == "3" and get("sensor.tailwind_hall_cards") == "unavailable"
 
 
 @pytest.mark.parametrize(
     ("source", "data", "errors"),
     [
-        ("tailwind", {"address": HOST, "boards": ["kitchen"]}, {"key": "token_needed"}),
-        ("tailwind", {"address": HOST, "key": "t", "boards": ["nope"]}, {"boards": "unknown_board"}),
+        ("tailwind", {"address": "10.0.0.8", "key": "wrong"}, {"key": "invalid_auth"}),
+        ("tailwind", {"address": "10.0.0.9", "key": "tok"}, {"key": "too_old"}),
         ("adsb", {"address": "10.0.0.9"}, {"address": "cannot_connect"}),
         ("weather", {"address": "10.0.0.8"}, {"key": "invalid_auth"}),
     ],
@@ -133,6 +138,8 @@ async def test_tailwind_boards(hass, aioclient_mock):
 async def test_form_errors(hass, aioclient_mock, source, data, errors):
     serve(aioclient_mock)
     aioclient_mock.get("http://10.0.0.9/data/aircraft.json", text="<html>")
+    aioclient_mock.get("http://10.0.0.8/api/diagnostics", status=401)
+    aioclient_mock.get("http://10.0.0.9/api/diagnostics", status=404)
     aioclient_mock.get("http://10.0.0.8/rest/v1/rpc/weather_current", status=401)
     result = await add(hass, source, data)
     assert result["type"] is FlowResultType.FORM and result["errors"] == errors

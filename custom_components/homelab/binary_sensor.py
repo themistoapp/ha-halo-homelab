@@ -18,7 +18,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeLabEntry, async_add_
     coordinator, source = entry.runtime_data, entry.data[CONF_SOURCE]
     describe = lambda key: BinarySensorEntityDescription(key=key, device_class=BinarySensorDeviceClass.CONNECTIVITY)  # noqa: E731
     if isinstance(coordinator, TailwindCoordinator):
-        async_add_entities(HomeLabBinarySensor(coordinator, describe("online"), board) for board in coordinator.boards)
+        coordinator.each_board(lambda board: async_add_entities([HomeLabBinarySensor(coordinator, describe("online"), board)]))
     else:
         async_add_entities([HomeLabBinarySensor(coordinator, describe(KEYS[source]))])
 

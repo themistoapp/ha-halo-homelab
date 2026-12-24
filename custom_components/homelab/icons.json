@@ -75,6 +75,15 @@
       },
       "last_reading": {
         "default": "mdi:clock-check"
+      },
+      "cards": {
+        "default": "mdi:cards-outline"
+      },
+      "version": {
+        "default": "mdi:tag"
+      },
+      "started": {
+        "default": "mdi:clock-start"
       }
     }
   }

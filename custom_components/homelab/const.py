@@ -7,7 +7,6 @@ DOMAIN = "homelab"
 CONF_SOURCE = "source"
 CONF_ADDRESS = "address"
 CONF_KEY = "key"
-CONF_BOARDS = "boards"
 
 ADSB = "adsb"
 WEATHER = "weather"

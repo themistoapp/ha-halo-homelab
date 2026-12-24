@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
-from urllib.parse import quote
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
@@ -101,24 +100,24 @@ class WeatherClient:
 
 
 class TailwindClient:
-    """Tailwind's health check, and each board's status when there is a token."""
+    """Tailwind's public board count or, with its diagnostics token, the server and every board."""
 
     def __init__(self, session: ClientSession, address: str, token: str | None) -> None:
         self._session = session
         self._base = base_url(address)
-        self._headers = {"Authorization": f"Bearer {token}"} if token else {}
+        self._token = token
 
-    async def health(self) -> dict[str, Any]:
-        data = await get_json(self._session, f"{self._base}/healthz")
-        if not isinstance(data.get("boards"), dict):
+    async def status(self) -> dict[str, Any]:
+        if not self._token:
+            data = await get_json(self._session, f"{self._base}/healthz")
+            if not isinstance(data.get("boards"), dict):
+                raise HomeLabError("That address isn't Tailwind")
+            return {"online": data["boards"].get("online"), "total": data["boards"].get("total"), "built": data.get("builtAt"), "boards": {}}
+        data = await get_json(self._session, f"{self._base}/api/diagnostics", {"Authorization": f"Bearer {self._token}"})
+        if not isinstance(data.get("boards"), list):
             raise HomeLabError("That address isn't Tailwind")
-        return data
-
-    async def board(self, slug: str) -> dict[str, Any]:
-        root = f"{self._base}/api/{quote(slug, safe='')}"
-        online = await get_json(self._session, f"{root}/isOnline", self._headers)
-        try:
-            status = await get_json(self._session, f"{root}/diagnostics/status", self._headers)
-        except HomeLabNotFound:
-            status = {}  # The board has never reported.
-        return {**status, "online": online.get("online") is True}
+        boards = {b["slug"]: b for b in data["boards"] if isinstance(b, dict) and b.get("slug")}
+        return {
+            "online": sum(1 for b in boards.values() if b.get("online")), "total": len(boards), "built": data.get("builtAt"),
+            "version": data.get("version"), "started": data.get("startedAt"), "boards": boards,
+        }  # fmt: skip

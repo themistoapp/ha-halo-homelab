@@ -23,13 +23,17 @@ class HomeLabEntity(CoordinatorEntity[HomeLabCoordinator]):
         if board:
             self._attr_unique_id = f"{entry.entry_id}_{board}_{description.key}"
             self._attr_device_info = DeviceInfo(
-                identifiers={(DOMAIN, f"{entry.entry_id}_{board}")}, name=f"Tailwind {board.replace('-', ' ').title()}", manufacturer="Tailwind", via_device=(DOMAIN, entry.entry_id)
+                identifiers={(DOMAIN, f"{entry.entry_id}_{board}")}, name=f"Tailwind {coordinator.data['boards'][board].get('name') or board}", manufacturer="Tailwind", model=coordinator.data["boards"][board].get("hardware"), via_device=(DOMAIN, entry.entry_id)
             )
         else:
             self._attr_unique_id = f"{entry.entry_id}_{description.key}"
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, entry.entry_id)}, name=TITLES[entry.data[CONF_SOURCE]], manufacturer="HomeLab", entry_type=DeviceEntryType.SERVICE, configuration_url=base_url(entry.data[CONF_ADDRESS])
             )
+
+    @property
+    def available(self) -> bool:
+        return super().available and (not self.board or self.board in self.coordinator.data["boards"])
 
     @property
     def source_data(self) -> dict:

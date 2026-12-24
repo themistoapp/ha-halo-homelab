@@ -34,37 +34,32 @@
         "title": "Tailwind",
         "data": {
           "address": "Address",
-          "key": "Board token (optional)",
-          "boards": "Boards (optional)"
+          "key": "Diagnostics token (optional)"
         },
         "data_description": {
           "address": "Such as 192.168.0.10:8080. This alone gives how many boards are online.",
-          "key": "Only needed for the boards listed below.",
-          "boards": "Board names to follow one by one, such as kitchen."
+          "key": "Adds the server's version and each board's firmware, Wi-Fi strength and cards. Enter the token itself, not its hash."
         }
       },
       "reconfigure": {
         "title": "Change {source}",
         "data": {
           "address": "Address",
-          "key": "Key or token",
-          "boards": "Boards"
+          "key": "Key or token"
         }
       },
       "reauth_confirm": {
         "title": "{source} refused the key",
         "data": {
           "address": "Address",
-          "key": "Key or token",
-          "boards": "Boards"
+          "key": "Key or token"
         }
       }
     },
     "error": {
       "cannot_connect": "No usable answer from that address. Check it opens in a browser on your home network.",
       "invalid_auth": "That key or token was refused.",
-      "token_needed": "Following boards one by one needs the board token.",
-      "unknown_board": "Tailwind doesn't know one of those boards."
+      "too_old": "This Tailwind has no diagnostics yet. Update it, or leave the token empty."
     },
     "abort": {
       "already_configured": "That address is already set up.",
@@ -204,6 +199,15 @@
       },
       "last_seen": {
         "name": "Last seen"
+      },
+      "cards": {
+        "name": "Cards"
+      },
+      "version": {
+        "name": "Version"
+      },
+      "started": {
+        "name": "Running since"
       }
     }
   }

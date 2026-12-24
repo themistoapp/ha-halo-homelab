@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
@@ -20,7 +21,6 @@ from .const import (
     ADSB,
     ADSB_MAX_AGE,
     CONF_ADDRESS,
-    CONF_BOARDS,
     CONF_KEY,
     CONF_SOURCE,
     DAILY_EVERY,
@@ -130,20 +130,24 @@ class TailwindCoordinator(HomeLabCoordinator):
     def __init__(self, hass: HomeAssistant, entry: HomeLabEntry) -> None:
         super().__init__(hass, entry)
         self.client = TailwindClient(self.session, entry.data[CONF_ADDRESS], entry.data.get(CONF_KEY))
-        self.boards: list[str] = entry.data.get(CONF_BOARDS, []) if entry.data.get(CONF_KEY) else []
 
     async def _fetch(self) -> dict[str, Any]:
-        health = await self.client.health()
-        boards: dict[str, dict[str, Any]] = {}
-        for slug in self.boards:
-            try:
-                boards[slug] = await self.client.board(slug)
-            except HomeLabAuthError:
-                raise
-            except HomeLabError as err:
-                # One board's trouble leaves the others alone.
-                _LOGGER.debug("No status for board %s: %s", slug, err)
-        return {"online": health["boards"].get("online"), "total": health["boards"].get("total"), "built": health.get("builtAt"), "boards": boards}
+        return await self.client.status()
+
+    @callback
+    def each_board(self, add: Callable[[str], None]) -> None:
+        """Calls `add` for every board, now and as new ones appear."""
+        known: set[str] = set()
+
+        @callback
+        def look() -> None:
+            for slug in self.data["boards"]:
+                if slug not in known:
+                    known.add(slug)
+                    add(slug)
+
+        look()
+        self.config_entry.async_on_unload(self.async_add_listener(look))
 
 
 COORDINATORS = {ADSB: AdsbCoordinator, WEATHER: WeatherCoordinator, TAILWIND: TailwindCoordinator}

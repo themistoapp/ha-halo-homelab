@@ -21,3 +21,10 @@ DAILY = {"days": [
     {"date": "2026-12-24", "temperature_min_c": 10.2, "temperature_max_c": 14.5, "wind_gust_max_kmh": 36.0, "rain_mm": 0.0},
 ]}  # fmt: skip
 HEALTH = {"status": "ok", "builtAt": "2026-12-22T09:05:31Z", "boards": {"online": 1, "total": 2}}
+DIAGNOSTICS = {
+    "version": "2026.12.24-7a43d95", "builtAt": "2026-12-24T09:05:31Z", "startedAt": "2026-12-24T09:06:00.000Z",
+    "boards": [
+        {"slug": "kitchen", "name": "Kitchen", "online": True, "cards": 14, "firmware": "2.2.0", "hardware": "i75w", "uptimeMs": 7_200_000, "wifiRssiDbm": -61, "lastSeenAt": "2026-12-24T16:59:00Z"},
+        {"slug": "hall", "name": "Hall", "online": False, "cards": None, "firmware": None, "hardware": None, "uptimeMs": None, "wifiRssiDbm": None, "lastSeenAt": None},
+    ],
+}  # fmt: skip

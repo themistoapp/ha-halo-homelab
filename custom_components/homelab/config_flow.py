@@ -11,7 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import AdsbClient, HomeLabAuthError, HomeLabError, HomeLabNotFound, TailwindClient, WeatherClient, base_url
-from .const import ADSB, CONF_ADDRESS, CONF_BOARDS, CONF_KEY, CONF_SOURCE, DOMAIN, SOURCES, TITLES, WEATHER
+from .const import ADSB, CONF_ADDRESS, CONF_KEY, CONF_SOURCE, DOMAIN, SOURCES, TAILWIND, TITLES, WEATHER
 
 SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
@@ -20,8 +20,6 @@ def _schema(source: str) -> vol.Schema:
     fields: dict[Any, Any] = {vol.Required(CONF_ADDRESS): TextSelector()}
     if source != ADSB:
         fields[vol.Optional(CONF_KEY)] = SECRET
-    if source not in (ADSB, WEATHER):
-        fields[vol.Optional(CONF_BOARDS)] = TextSelector(TextSelectorConfig(multiple=True))
     return vol.Schema(fields)
 
 
@@ -54,8 +52,6 @@ class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             data = {CONF_SOURCE: source, **{k: v for k, v in user_input.items() if v}, CONF_ADDRESS: base_url(user_input[CONF_ADDRESS])}
-            if boards := [b.strip().lower() for b in user_input.get(CONF_BOARDS, []) if b.strip()]:
-                data[CONF_BOARDS] = list(dict.fromkeys(boards))
             if errors := await self._check(source, data):
                 pass
             else:
@@ -72,24 +68,18 @@ class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def _check(self, source: str, data: dict[str, Any]) -> dict[str, str]:
         session = async_get_clientsession(self.hass)
-        boards = data.get(CONF_BOARDS, [])
-        if boards and not data.get(CONF_KEY):
-            return {CONF_KEY: "token_needed"}
         try:
             if source == ADSB:
                 await AdsbClient(session, data[CONF_ADDRESS]).aircraft()
             elif source == WEATHER:
                 await WeatherClient(session, data[CONF_ADDRESS], data.get(CONF_KEY)).current()
             else:
-                client = TailwindClient(session, data[CONF_ADDRESS], data.get(CONF_KEY))
-                await client.health()
-                for slug in boards:
-                    try:
-                        await client.board(slug)
-                    except HomeLabNotFound:
-                        return {CONF_BOARDS: "unknown_board"}
+                await TailwindClient(session, data[CONF_ADDRESS], data.get(CONF_KEY)).status()
         except HomeLabAuthError:
             return {CONF_KEY if source != ADSB else "base": "invalid_auth"}
+        except HomeLabNotFound:
+            # The address works without a token, so this Tailwind is too old to have the endpoint.
+            return {CONF_KEY: "too_old"} if source == TAILWIND and data.get(CONF_KEY) else {CONF_ADDRESS: "cannot_connect"}
         except HomeLabError:
             return {CONF_ADDRESS: "cannot_connect"}
         return {}

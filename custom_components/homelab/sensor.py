@@ -113,10 +113,16 @@ TAILWIND_SENSORS = [
     _s("boards_total", lambda d: d["total"], "boards", stat=None, **HEALTH),
     _s("built", lambda d: dt_util.parse_datetime(d["built"]) if d["built"] else None, kind=Kind.TIMESTAMP, stat=None, **HEALTH),
 ]
+# Only with the diagnostics token.
+SERVER_SENSORS = [
+    _s("version", stat=None, **HEALTH),
+    _s("started", lambda d: dt_util.parse_datetime(d["started"]) if d["started"] else None, kind=Kind.TIMESTAMP, stat=None, **HEALTH),
+]
 BOARD_SENSORS = [
+    _s("cards", unit="cards"),
     _s("wifi_signal", lambda d: d.get("wifiRssiDbm"), SIGNAL_STRENGTH_DECIBELS_MILLIWATT, Kind.SIGNAL_STRENGTH, **HEALTH),
     _s("uptime", lambda d: d["uptimeMs"] / 3_600_000 if d.get("uptimeMs") is not None else None, UnitOfTime.HOURS, Kind.DURATION, None, 0, **HEALTH),
-    _s("firmware", lambda d: d.get("firmwareVersion"), stat=None, **HEALTH),
+    _s("firmware", lambda d: d.get("firmware"), stat=None, **HEALTH),
     _s("last_seen", lambda d: dt_util.parse_datetime(d["lastSeenAt"]) if d.get("lastSeenAt") else None, kind=Kind.TIMESTAMP, stat=None, **HEALTH),
 ]
 
@@ -128,7 +134,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeLabEntry, async_add_
     elif source == WEATHER:
         async_add_entities([*(WeatherSensor(coordinator, d) for d in WEATHER_SENSORS), HomeLabSensor(coordinator, READ_AT)])
     elif isinstance(coordinator, TailwindCoordinator):
-        async_add_entities([*(HomeLabSensor(coordinator, d) for d in TAILWIND_SENSORS), *(HomeLabSensor(coordinator, d, b) for b in coordinator.boards for d in BOARD_SENSORS)])
+        with_token = "version" in coordinator.data
+        async_add_entities(HomeLabSensor(coordinator, d) for d in [*TAILWIND_SENSORS, *(SERVER_SENSORS if with_token else [])])
+        coordinator.each_board(lambda board: async_add_entities(HomeLabSensor(coordinator, d, board) for d in BOARD_SENSORS))
 
 
 class HomeLabSensor(HomeLabEntity, SensorEntity):
