@@ -79,6 +79,11 @@
         "name": "Online"
       }
     },
+    "image": {
+      "preview": {
+        "name": "Preview"
+      }
+    },
     "sensor": {
       "aircraft": {
         "name": "Aircraft"

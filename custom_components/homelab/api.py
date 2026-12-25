@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from urllib.parse import quote
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 TIMEOUT = ClientTimeout(total=10)
+PNG = b"\x89PNG"
 
 
 class HomeLabError(Exception):
@@ -121,3 +123,13 @@ class TailwindClient:
             "online": sum(1 for b in boards.values() if b.get("online")), "total": len(boards), "built": data.get("builtAt"),
             "version": data.get("version"), "started": data.get("startedAt"), "boards": boards,
         }  # fmt: skip
+
+    async def picture(self, slug: str) -> bytes | None:
+        """The board's panel as a PNG, or None: an older Tailwind has none, or won't give it to this token."""
+        url = f"{self._base}/api/v3/{quote(slug, safe='')}/preview"
+        try:
+            async with self._session.get(url, headers={"Authorization": f"Bearer {self._token}"}, timeout=TIMEOUT) as res:
+                data = await res.read() if res.status == 200 else b""
+        except (ClientError, asyncio.TimeoutError):
+            return None
+        return data if data.startswith(PNG) else None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from datetime import datetime
@@ -130,9 +131,15 @@ class TailwindCoordinator(HomeLabCoordinator):
     def __init__(self, hass: HomeAssistant, entry: HomeLabEntry) -> None:
         super().__init__(hass, entry)
         self.client = TailwindClient(self.session, entry.data[CONF_ADDRESS], entry.data.get(CONF_KEY))
+        self.pictures: dict[str, bytes] = {}
 
     async def _fetch(self) -> dict[str, Any]:
-        return await self.client.status()
+        data = await self.client.status()
+        # A board that is off shows nothing.
+        on = [slug for slug, board in data["boards"].items() if board.get("online")]
+        pictures = await asyncio.gather(*(self.client.picture(slug) for slug in on))
+        self.pictures = {slug: picture for slug, picture in zip(on, pictures, strict=True) if picture}
+        return data
 
     @callback
     def each_board(self, add: Callable[[str], None]) -> None:

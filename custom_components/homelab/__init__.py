@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from .const import CONF_SOURCE
 from .coordinator import COORDINATORS, HomeLabEntry, logbook_store
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.IMAGE, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: HomeLabEntry) -> bool:

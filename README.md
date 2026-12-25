@@ -6,7 +6,7 @@ Brings things you run at home into Home Assistant, each set up from a form with 
 |---|---|---|
 | **ADS-B receiver** | readsb's own files, as ultrafeeder and tar1090 serve them | Aircraft now, seen today, furthest today and ever, closest, highest, fastest, military, helicopters, new types, and receiver health |
 | **Weather station** | A Supabase API with `weather_current` and `weather_daily` functions | Temperature with today's high and low, humidity, pressure and its trend, wind, gusts and rain |
-| **Tailwind** | A Tailwind server | How many boards are online and, with its diagnostics token, the server's version and each board's cards, firmware, Wi-Fi strength, running time and last contact |
+| **Tailwind** | A Tailwind server | How many boards are online and, with its diagnostics token, the server's version and a picture of each board's panel, its cards, firmware, Wi-Fi strength, running time and last contact |
 
 It only reads. Nothing is changed on any of them.
 
@@ -45,3 +45,6 @@ sensors become unavailable, so an old temperature never looks current.
 The address alone gives how many boards are online. For the server's version and each board, add
 Tailwind's diagnostics token, which can only read. Set its hash as `DIAGNOSTICS_TOKEN_HASH` on the
 server, and enter the token itself here. Boards added later appear by themselves.
+
+Each board that is on also has a **Preview** picture of its panel, read once a minute with the same token.
+It needs a Tailwind that lets that token open previews; without one, everything else still works.

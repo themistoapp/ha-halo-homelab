@@ -112,6 +112,7 @@ async def test_tailwind(hass, aioclient_mock):
 
 async def test_tailwind_with_its_token(hass, aioclient_mock, clock):
     serve(aioclient_mock)
+    aioclient_mock.get(f"{HOST}/api/v3/kitchen/preview", status=404)
     await add(hass, "tailwind", {"address": HOST, "key": "tok"})
     assert aioclient_mock.mock_calls[-1][3] == {"Authorization": "Bearer tok"}
     get = lambda k: hass.states.get(k).state  # noqa: E731
@@ -122,8 +123,42 @@ async def test_tailwind_with_its_token(hass, aioclient_mock, clock):
     # One board goes and another arrives.
     aioclient_mock.clear_requests()
     aioclient_mock.get(f"{HOST}/api/diagnostics", json={**DIAGNOSTICS, "boards": [DIAGNOSTICS["boards"][0], {"slug": "loft", "name": "Loft", "online": True, "cards": 3}]})
+    for board in ("kitchen", "loft"):
+        aioclient_mock.get(f"{HOST}/api/v3/{board}/preview", status=404)
     await later(hass, clock, seconds=61)
     assert get("sensor.tailwind_loft_cards") == "3" and get("sensor.tailwind_hall_cards") == "unavailable"
+
+
+async def test_tailwind_pictures(hass, aioclient_mock, clock, hass_client_no_auth):
+    serve(aioclient_mock)
+    first, second = b"\x89PNG one", b"\x89PNG two"
+    url = f"{HOST}/api/v3/kitchen/preview"
+    aioclient_mock.get(url, content=first)
+    await add(hass, "tailwind", {"address": HOST, "key": "tok"})
+    calls = [c for c in aioclient_mock.mock_calls if "/preview" in str(c[1])]
+    # Only the board that is on, with the token in a header and never in the address.
+    assert {str(c[1]) for c in calls} == {url} and calls[0][3] == {"Authorization": "Bearer tok"}
+    state = hass.states.get("image.tailwind_kitchen_preview")
+    assert state.state == NOW and "tok" not in state.attributes["entity_picture"].split("?")[0]
+    assert hass.states.get("image.tailwind_hall_preview").state == "unavailable"
+    client = await hass_client_no_auth()
+    res = await client.get(state.attributes["entity_picture"])
+    assert res.status == 200 and res.content_type == "image/png" and await res.read() == first
+    # The same picture a minute later isn't a change; a new one is.
+    await later(hass, clock, seconds=61)
+    assert hass.states.get("image.tailwind_kitchen_preview").state == NOW
+    serve(aioclient_mock)
+    aioclient_mock.get(url, content=second)
+    await later(hass, clock, seconds=61)
+    state = hass.states.get("image.tailwind_kitchen_preview")
+    assert state.state > NOW and await (await client.get(state.attributes["entity_picture"])).read() == second
+    # No picture, or something that isn't one, leaves the rest working.
+    for answer in ({"status": 401}, {"status": 404}, {"text": "<html>"}, {"exc": TimeoutError()}):
+        serve(aioclient_mock)
+        aioclient_mock.get(url, **answer)
+        await later(hass, clock, seconds=61)
+        assert hass.states.get("image.tailwind_kitchen_preview").state == "unavailable"
+        assert hass.states.get("sensor.tailwind_kitchen_cards").state == "14"
 
 
 @pytest.mark.parametrize(
