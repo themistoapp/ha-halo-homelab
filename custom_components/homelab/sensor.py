@@ -14,6 +14,7 @@ from homeassistant.const import (
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
+    UnitOfEnergy,
     UnitOfLength,
     UnitOfPrecipitationDepth,
     UnitOfPressure,
@@ -26,7 +27,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import ADSB, CONF_FR24, CONF_SOURCE, WEATHER
+from .const import ADSB, CONF_FR24, CONF_SOURCE, GLOW, WEATHER
 from .coordinator import HomeLabEntry, TailwindCoordinator
 from .entity import HomeLabEntity
 
@@ -122,6 +123,13 @@ WEATHER_SENSORS = [
 ]
 READ_AT = _s("last_reading", lambda d: d["time"], kind=Kind.TIMESTAMP, stat=None, **HEALTH)
 
+# No state class: the dated statistics are the history, and Home Assistant would otherwise keep a second, misdated one.
+GLOW_SENSORS = [
+    _s("gas_today", unit=UnitOfEnergy.KILO_WATT_HOUR, kind=Kind.ENERGY, stat=None, places=1, attrs=lambda d: {"use_statistic": d["statistics"]["energy"], "cost_statistic": d["statistics"].get("cost"), "latest": d["time"].isoformat() if d["time"] else None, "arrived": d["arrived"]}),
+    _s("gas_cost_today", unit="GBP", kind=Kind.MONETARY, stat=None, places=2),
+    READ_AT,
+]
+
 TAILWIND_SENSORS = [
     _s("boards_online", lambda d: d["online"], "boards"),
     _s("boards_total", lambda d: d["total"], "boards", stat=None, **HEALTH),
@@ -147,6 +155,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeLabEntry, async_add_
         async_add_entities([AircraftSensor(coordinator, ADSB_SENSORS[0]), *(HomeLabSensor(coordinator, d) for d in [*ADSB_SENSORS[1:], *(FEEDER_SENSORS if entry.data.get(CONF_FR24) else [])])])
     elif source == WEATHER:
         async_add_entities([*(WeatherSensor(coordinator, d) for d in WEATHER_SENSORS), HomeLabSensor(coordinator, READ_AT)])
+    elif source == GLOW:
+        async_add_entities(HomeLabSensor(coordinator, d) for d in GLOW_SENSORS)
     elif isinstance(coordinator, TailwindCoordinator):
         with_token = "version" in coordinator.data
         async_add_entities(HomeLabSensor(coordinator, d) for d in [*TAILWIND_SENSORS, *(SERVER_SENSORS if with_token else [])])

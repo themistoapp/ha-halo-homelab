@@ -6,7 +6,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass, Bina
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import ADSB, CONF_FR24, CONF_SOURCE, WEATHER
+from .const import ADSB, CONF_FR24, CONF_SOURCE, GLOW, WEATHER
 from .coordinator import HomeLabEntry, TailwindCoordinator
 from .entity import HomeLabEntity
 
@@ -16,6 +16,8 @@ KEYS = {ADSB: "receiving", WEATHER: "fresh"}
 
 async def async_setup_entry(hass: HomeAssistant, entry: HomeLabEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     coordinator, source = entry.runtime_data, entry.data[CONF_SOURCE]
+    if source == GLOW:
+        return
     describe = lambda key: BinarySensorEntityDescription(key=key, device_class=BinarySensorDeviceClass.CONNECTIVITY)  # noqa: E731
     if isinstance(coordinator, TailwindCoordinator):
         coordinator.each_board(lambda board: async_add_entities([HomeLabBinarySensor(coordinator, describe("online"), board)]))

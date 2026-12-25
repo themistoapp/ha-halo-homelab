@@ -7,6 +7,7 @@ Brings things you run at home into Home Assistant, each set up from a form with 
 | **ADS-B receiver** | readsb's own files, as ultrafeeder and tar1090 serve them | Aircraft now, seen today, furthest today and ever, closest, highest, fastest, military, helicopters, new types, and receiver health (signal, noise, gain, dropped samples). Optionally, whether your FR24 feeder is connected |
 | **Weather station** | A Supabase API with `weather_current` and `weather_daily` functions | Temperature with today's high and low, humidity, pressure and its trend, wind, gusts and rain, and the station's own Wi-Fi, running time and version |
 | **Tailwind** | A Tailwind server | How many boards are online and, with its diagnostics token, the server's version and a picture of each board's panel, its cards, firmware, Wi-Fi strength, running time and last contact |
+| **Gas meter** | Hildebrand's Glow service, with your Bright app sign-in | Gas use and cost for up to 13 months, dated by when the gas was used, for Halo's NSP Usage card and the Energy dashboard |
 
 It only reads. Nothing is changed on any of them.
 
@@ -48,6 +49,19 @@ sensors become unavailable, so an old temperature never looks current.
 
 If `weather_current` also returns `wifi_signal_dbm`, `uptime_s` (seconds) or `app_version`, they become the
 station's Wi-Fi signal, running time and version. Until then those three are unknown.
+
+## Gas meter
+
+For a UK smart gas meter that shows in Hildebrand's **Bright** app. Enter the email and password you use there.
+
+- **History:** it fills in up to 13 months the first time, in the background, then reads the last ten days every
+  30 minutes. Late or missing readings are put right by themselves.
+- **Dates:** each half hour goes into Home Assistant's long-term statistics at the time the gas was used, so days run
+  from midnight to midnight whenever the readings arrive.
+- **Energy dashboard:** choose the statistics **Gas use** and **Gas cost**. Remove any other sensor for the same
+  meter there, or the gas is counted twice.
+- **Cost** is what Glow gives. Whether it includes the standing charge isn't confirmed; compare a day with the Bright app.
+- [Halo Cards](https://github.com/themistoapp/halo-cards)' NSP Usage card finds this meter by itself.
 
 ## Tailwind
 

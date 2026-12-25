@@ -11,12 +11,15 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import AdsbClient, Fr24Client, HomeLabAuthError, HomeLabError, HomeLabNotFound, TailwindClient, WeatherClient, base_url
-from .const import ADSB, CONF_ADDRESS, CONF_FR24, CONF_KEY, CONF_SOURCE, DOMAIN, SOURCES, TAILWIND, TITLES, WEATHER
+from .const import ADSB, CONF_ADDRESS, CONF_EMAIL, CONF_FR24, CONF_KEY, CONF_PASSWORD, CONF_SOURCE, DOMAIN, GLOW, SOURCES, TAILWIND, TITLES, WEATHER
+from .glow import GlowClient
 
 SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 def _schema(source: str) -> vol.Schema:
+    if source == GLOW:
+        return vol.Schema({vol.Required(CONF_EMAIL): TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL)), vol.Required(CONF_PASSWORD): SECRET})
     fields: dict[Any, Any] = {vol.Required(CONF_ADDRESS): TextSelector()}
     if source == ADSB:
         fields[vol.Optional(CONF_FR24)] = TextSelector()
@@ -40,6 +43,9 @@ class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_tailwind(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._source_step("tailwind", "tailwind", user_input)
 
+    async def async_step_glow(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._source_step("glow", "glow", user_input)
+
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._source_step("reconfigure", self._get_reconfigure_entry().data[CONF_SOURCE], user_input)
 
@@ -53,11 +59,15 @@ class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry() if step_id == "reconfigure" else self._get_reauth_entry() if step_id == "reauth_confirm" else None
         errors: dict[str, str] = {}
         if user_input is not None:
-            data = {CONF_SOURCE: source, **{k: v for k, v in user_input.items() if v}, CONF_ADDRESS: base_url(user_input[CONF_ADDRESS])}
+            data = {CONF_SOURCE: source, **{k: v for k, v in user_input.items() if v}}
+            if source == GLOW:
+                data[CONF_EMAIL] = data[CONF_EMAIL].strip()
+            else:
+                data[CONF_ADDRESS] = base_url(data[CONF_ADDRESS])
             if errors := await self._check(source, data):
                 pass
             else:
-                await self.async_set_unique_id(f"{source}_{data[CONF_ADDRESS]}")
+                await self.async_set_unique_id(f"{source}_{data[CONF_EMAIL].lower() if source == GLOW else data[CONF_ADDRESS]}")
                 if entry:
                     if self.unique_id != entry.unique_id:
                         self._abort_if_unique_id_configured()
@@ -71,7 +81,9 @@ class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _check(self, source: str, data: dict[str, Any]) -> dict[str, str]:
         session = async_get_clientsession(self.hass)
         try:
-            if source == ADSB:
+            if source == GLOW:
+                await GlowClient(session, data[CONF_EMAIL], data[CONF_PASSWORD]).find_gas()
+            elif source == ADSB:
                 await AdsbClient(session, data[CONF_ADDRESS]).aircraft()
                 if data.get(CONF_FR24):
                     try:
@@ -83,10 +95,12 @@ class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 await TailwindClient(session, data[CONF_ADDRESS], data.get(CONF_KEY)).status()
         except HomeLabAuthError:
-            return {CONF_KEY if source != ADSB else "base": "invalid_auth"}
+            return {{ADSB: "base", GLOW: CONF_PASSWORD}.get(source, CONF_KEY): "invalid_auth"}
         except HomeLabNotFound:
+            if source == GLOW:
+                return {"base": "no_gas"}
             # The address works without a token, so this Tailwind is too old to have the endpoint.
             return {CONF_KEY: "too_old"} if source == TAILWIND and data.get(CONF_KEY) else {CONF_ADDRESS: "cannot_connect"}
         except HomeLabError:
-            return {CONF_ADDRESS: "cannot_connect"}
+            return {"base": "glow_unreachable"} if source == GLOW else {CONF_ADDRESS: "cannot_connect"}
         return {}

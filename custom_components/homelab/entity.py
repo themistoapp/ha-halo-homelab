@@ -28,7 +28,7 @@ class HomeLabEntity(CoordinatorEntity[HomeLabCoordinator]):
         else:
             self._attr_unique_id = f"{entry.entry_id}_{description.key}"
             self._attr_device_info = DeviceInfo(
-                identifiers={(DOMAIN, entry.entry_id)}, name=TITLES[entry.data[CONF_SOURCE]], manufacturer="HomeLab", entry_type=DeviceEntryType.SERVICE, configuration_url=base_url(entry.data[CONF_ADDRESS])
+                identifiers={(DOMAIN, entry.entry_id)}, name=TITLES[entry.data[CONF_SOURCE]], manufacturer="HomeLab", entry_type=DeviceEntryType.SERVICE, configuration_url=base_url(entry.data[CONF_ADDRESS]) if CONF_ADDRESS in entry.data else None
             )
 
     @property

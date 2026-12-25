@@ -5,9 +5,10 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.components.recorder import get_instance
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -22,16 +23,20 @@ from .const import (
     ADSB,
     ADSB_MAX_AGE,
     CONF_ADDRESS,
+    CONF_EMAIL,
     CONF_FR24,
     CONF_KEY,
+    CONF_PASSWORD,
     CONF_SOURCE,
     DAILY_EVERY,
     DOMAIN,
+    GLOW,
     INTERVALS,
     TAILWIND,
     WEATHER,
     WEATHER_MAX_AGE,
 )
+from .glow import CHUNK, HALF_HOUR, GlowClient, Readings, async_write, last_hour, statistic_id
 
 _LOGGER = logging.getLogger(__name__)
 SAVE_AFTER = 300
@@ -168,4 +173,91 @@ class TailwindCoordinator(HomeLabCoordinator):
         self.config_entry.async_on_unload(self.async_add_listener(look))
 
 
-COORDINATORS = {ADSB: AdsbCoordinator, WEATHER: WeatherCoordinator, TAILWIND: TailwindCoordinator}
+class GlowCoordinator(HomeLabCoordinator):
+    """Reads the last ten days each time, as late readings can fill gaps, and older ones once."""
+
+    KEEP = timedelta(days=400)
+
+    def __init__(self, hass: HomeAssistant, entry: HomeLabEntry) -> None:
+        super().__init__(hass, entry)
+        self.client = GlowClient(self.session, entry.data[CONF_EMAIL], entry.data[CONF_PASSWORD])
+        self.store = logbook_store(hass, entry.entry_id)
+        self.saved: dict[str, Any] = {}
+        self._lock = asyncio.Lock()
+        self._history: asyncio.Task[None] | None = None
+
+    async def _async_setup(self) -> None:
+        self.saved = await self.store.async_load() or {}
+
+    def ids(self) -> dict[str, str]:
+        # The cost is its own meter to Glow, but one meter here.
+        return {kind: statistic_id(self.client.use, kind) for kind in ("energy", "cost")[: 2 if self.client.cost else 1]}
+
+    async def _write(self, use: Readings, cost: Readings) -> None:
+        for kind, stat_id in self.ids().items():
+            await async_write(self.hass, stat_id, "Gas use" if kind == "energy" else "Gas cost", use if kind == "energy" else cost)
+
+    async def _fetch(self) -> dict[str, Any]:
+        if not self.client.use:
+            await self.client.find_gas()
+        await self.client.catch_up()
+        now = dt_util.utcnow()
+        async with self._lock:
+            last = await last_hour(self.hass, self.ids()["energy"])
+            recent = dt_util.start_of_local_day(now - CHUNK + timedelta(days=1)).astimezone(dt_util.UTC)
+            start = max(min(recent, last[0]) if last else recent, now - self.KEEP)
+            use, cost = await self._range(start.replace(minute=0, second=0, microsecond=0), now)
+            await self._write(use, cost)
+        latest = max(use) + HALF_HOUR if use else None
+        if latest and latest.isoformat() != self.saved.get("latest"):
+            self.saved |= {"latest": latest.isoformat(), "arrived": now.isoformat()}
+            await self.store.async_save(self.saved)
+        # The recorder only takes new rows once Home Assistant is running.
+        if not self.saved.get("complete") and self.hass.is_running and (self._history is None or self._history.done()):
+            before = dt_util.parse_datetime(self.saved["back_to"]) if self.saved.get("back_to") else start.replace(minute=0, second=0, microsecond=0)
+            self._history = self.config_entry.async_create_background_task(self.hass, self._older(before, now - self.KEEP), "homelab gas history")
+        midnight = dt_util.start_of_local_day()
+        today = [t for t in use if t >= midnight]
+        return {
+            "gas_today": sum(use[t] for t in today) if today else None,
+            "gas_cost_today": sum(cost.get(t, 0.0) for t in today) if today and cost else None,
+            "time": dt_util.parse_datetime(self.saved["latest"]) if self.saved.get("latest") else None,
+            "arrived": self.saved.get("arrived"),
+            "statistics": self.ids(),
+        }
+
+    async def _range(self, start: datetime, end: datetime) -> tuple[Readings, Readings]:
+        use: Readings = {}
+        cost: Readings = {}
+        while start < end:
+            more = await self.client.chunk(start, min(start + CHUNK, end))
+            use |= more[0]
+            cost |= more[1]
+            start += CHUNK
+        return use, cost
+
+    async def _older(self, before: datetime, oldest: datetime) -> None:
+        """Works back from the newest, so a stop part-way keeps what it has and carries on next time."""
+        use: Readings = {}
+        cost: Readings = {}
+        empty, complete = 0, False
+        try:
+            while before > oldest and empty < 3:
+                more = await self.client.chunk(before - CHUNK, before)
+                use |= more[0]
+                cost |= more[1]
+                empty = 0 if more[0] else empty + 1
+                before -= CHUNK
+            complete = True
+        except HomeLabError as err:
+            _LOGGER.debug("Older gas readings stopped at %s: %s", before, err)
+        async with self._lock:
+            recorder = get_instance(self.hass)
+            await recorder.async_block_till_done()
+            await self._write(use, cost)
+            await recorder.async_block_till_done()
+            self.saved |= {"back_to": before.isoformat(), "complete": complete}
+            await self.store.async_save(self.saved)
+
+
+COORDINATORS = {ADSB: AdsbCoordinator, WEATHER: WeatherCoordinator, TAILWIND: TailwindCoordinator, GLOW: GlowCoordinator}

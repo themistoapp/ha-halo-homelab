@@ -110,6 +110,9 @@
       },
       "fr24_since": {
         "default": "mdi:clock-start"
+      },
+      "gas_today": {
+        "default": "mdi:fire"
       }
     }
   }

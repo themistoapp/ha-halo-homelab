@@ -6,7 +6,8 @@
         "menu_options": {
           "adsb": "ADS-B receiver",
           "weather": "Weather station",
-          "tailwind": "Tailwind"
+          "tailwind": "Tailwind",
+          "glow": "Gas meter (Hildebrand Glow)"
         }
       },
       "adsb": {
@@ -43,19 +44,35 @@
           "key": "Adds the server's version and each board's firmware, Wi-Fi strength and cards. Enter the token itself, not its hash."
         }
       },
+      "glow": {
+        "title": "Gas meter (Hildebrand Glow)",
+        "description": "Reads a UK smart gas meter through your Bright app account, with up to 13 months of history.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        },
+        "data_description": {
+          "email": "The one you sign in to the Bright app with.",
+          "password": "Kept in Home Assistant, and sent only to Hildebrand."
+        }
+      },
       "reconfigure": {
         "title": "Change {source}",
         "data": {
           "address": "Address",
           "key": "Key or token",
-          "fr24": "FR24 feeder address (optional)"
+          "fr24": "FR24 feeder address (optional)",
+          "email": "Email",
+          "password": "Password"
         }
       },
       "reauth_confirm": {
         "title": "{source} refused the key",
         "data": {
           "address": "Address",
-          "key": "Key or token"
+          "key": "Key or token",
+          "email": "Email",
+          "password": "Password"
         }
       }
     },
@@ -63,7 +80,9 @@
       "cannot_connect": "No usable answer from that address. Check it opens in a browser on your home network.",
       "invalid_auth": "That key or token was refused.",
       "too_old": "This Tailwind has no diagnostics yet. Update it, or leave the token empty.",
-      "no_feeder": "No FR24 feeder answered at that address. Its page is usually on port 8754."
+      "no_feeder": "No FR24 feeder answered at that address. Its page is usually on port 8754.",
+      "no_gas": "That account has no gas meter. Check that gas shows in the Bright app.",
+      "glow_unreachable": "Hildebrand didn’t answer properly. Try again in a few minutes."
     },
     "abort": {
       "already_configured": "That address is already set up.",
@@ -241,6 +260,12 @@
       },
       "fr24_since": {
         "name": "FR24 connected since"
+      },
+      "gas_today": {
+        "name": "Gas today"
+      },
+      "gas_cost_today": {
+        "name": "Gas cost today"
       }
     }
   }
