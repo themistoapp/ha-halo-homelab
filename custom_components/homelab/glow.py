@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta
+from statistics import median
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
@@ -88,6 +89,21 @@ class GlowClient:
             except HomeLabError:
                 pass
 
+    async def tariff(self) -> dict[str, float]:
+        """The unit rate and daily standing charge in pounds, as far as Glow knows them."""
+        for resource in filter(None, (self.use, self.cost)):
+            try:
+                data = await self._get(f"resource/{resource}/tariff")
+            except HomeLabAuthError:
+                raise
+            except HomeLabError:
+                continue
+            for plan in (data.get("data") if isinstance(data, dict) else None) or []:
+                rates = (plan.get("currentRates") if isinstance(plan, dict) else None) or {}
+                if found := {k: v / 100 for k, v in (("rate", _number(rates.get("rate"))), ("standing", _number(rates.get("standingCharge")))) if v}:
+                    return found
+        return {}
+
     async def _readings(self, resource: str, start: datetime, end: datetime, unit: str) -> Readings:
         data = await self._get(
             f"resource/{resource}/readings",
@@ -105,6 +121,38 @@ class GlowClient:
         use = await self._readings(self.use, start, end, "kwh")
         cost = await self._readings(self.cost, start, end, "pence") if use and self.cost else {}
         return use, {t: v / 100 for t, v in cost.items()}
+
+
+def _number(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def priced(use: Readings, cost: Readings, rate: float | None) -> Readings:
+    """Glow's own costs, with those it left out, or gave as nothing for gas that was used, worked out from the rate."""
+    out = {t: v for t, v in cost.items() if v or not use.get(t)}
+    if rate:
+        out |= {t: v * rate for t, v in use.items() if t not in out}
+    return out
+
+
+def includes_standing(use: Readings, cost: Readings, rate: float | None, standing: float | None) -> bool:
+    """Whether Glow's costs already hold the standing charge: what is left of a full day after paying for its gas."""
+    if not rate or not standing:
+        return False
+    days: dict[datetime, list[datetime]] = {}
+    for t in use:
+        if t in cost:
+            days.setdefault(dt_util.start_of_local_day(dt_util.as_local(t)), []).append(t)
+    left = [sum(cost[t] - use[t] * rate for t in slots) for slots in days.values() if len(slots) >= 46 and any(cost[t] for t in slots)]
+    return bool(left) and median(left) > standing / 2
+
+
+def daily(use: Readings, standing: float | None) -> Readings:
+    """The standing charge at the start of each day that has readings."""
+    return {dt_util.start_of_local_day(dt_util.as_local(t)).astimezone(dt_util.UTC): standing for t in use} if standing else {}
 
 
 def statistic_id(resource: str, kind: str) -> str:

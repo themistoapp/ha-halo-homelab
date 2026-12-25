@@ -27,7 +27,9 @@ from .const import (
     CONF_FR24,
     CONF_KEY,
     CONF_PASSWORD,
+    CONF_RATE,
     CONF_SOURCE,
+    CONF_STANDING,
     DAILY_EVERY,
     DOMAIN,
     GLOW,
@@ -36,7 +38,7 @@ from .const import (
     WEATHER,
     WEATHER_MAX_AGE,
 )
-from .glow import CHUNK, HALF_HOUR, GlowClient, Readings, async_write, last_hour, statistic_id
+from .glow import CHUNK, HALF_HOUR, GlowClient, Readings, async_write, daily, includes_standing, last_hour, priced, statistic_id
 
 _LOGGER = logging.getLogger(__name__)
 SAVE_AFTER = 300
@@ -183,6 +185,7 @@ class GlowCoordinator(HomeLabCoordinator):
         self.client = GlowClient(self.session, entry.data[CONF_EMAIL], entry.data[CONF_PASSWORD])
         self.store = logbook_store(hass, entry.entry_id)
         self.saved: dict[str, Any] = {}
+        self.included = False
         self._lock = asyncio.Lock()
         self._history: asyncio.Task[None] | None = None
 
@@ -190,24 +193,39 @@ class GlowCoordinator(HomeLabCoordinator):
         self.saved = await self.store.async_load() or {}
 
     def ids(self) -> dict[str, str]:
-        # The cost is its own meter to Glow, but one meter here.
-        return {kind: statistic_id(self.client.use, kind) for kind in ("energy", "cost")[: 2 if self.client.cost else 1]}
+        return {kind: statistic_id(self.client.use, kind) for kind in ("energy", "cost", "standing")}
+
+    @property
+    def tariff(self) -> dict[str, float]:
+        """What was typed in, else the last that Glow gave."""
+        typed = {k: self.config_entry.data[c] / 100 for k, c in (("rate", CONF_RATE), ("standing", CONF_STANDING)) if self.config_entry.data.get(c)}
+        return {**(self.saved.get("tariff") or {}), **typed}
 
     async def _write(self, use: Readings, cost: Readings) -> None:
-        for kind, stat_id in self.ids().items():
-            await async_write(self.hass, stat_id, "Gas use" if kind == "energy" else "Gas cost", use if kind == "energy" else cost)
+        ids, standing = self.ids(), None if self.included else self.tariff.get("standing")
+        await async_write(self.hass, ids["energy"], "Gas use", use)
+        await async_write(self.hass, ids["cost"], "Gas cost", priced(use, cost, self.tariff.get("rate")))
+        await async_write(self.hass, ids["standing"], "Gas standing charge", daily(use, standing))
 
     async def _fetch(self) -> dict[str, Any]:
         if not self.client.use:
             await self.client.find_gas()
         await self.client.catch_up()
+        if found := await self.client.tariff():
+            self.saved["tariff"] = found
+        # Prices that turn up later, or that an older version didn't use, are worth going back over the history for.
+        prices = sorted(self.tariff)
+        if self.saved.get("prices") != prices and not (self._history and not self._history.done()):
+            self.saved |= {"prices": prices, "back_to": None, "complete": False}
         now = dt_util.utcnow()
         async with self._lock:
             last = await last_hour(self.hass, self.ids()["energy"])
             recent = dt_util.start_of_local_day(now - CHUNK + timedelta(days=1)).astimezone(dt_util.UTC)
             start = max(min(recent, last[0]) if last else recent, now - self.KEEP)
             use, cost = await self._range(start.replace(minute=0, second=0, microsecond=0), now)
+            self.included = includes_standing(use, cost, self.tariff.get("rate"), self.tariff.get("standing"))
             await self._write(use, cost)
+        cost = priced(use, cost, self.tariff.get("rate"))
         latest = max(use) + HALF_HOUR if use else None
         if latest and latest.isoformat() != self.saved.get("latest"):
             self.saved |= {"latest": latest.isoformat(), "arrived": now.isoformat()}
@@ -224,6 +242,9 @@ class GlowCoordinator(HomeLabCoordinator):
             "time": dt_util.parse_datetime(self.saved["latest"]) if self.saved.get("latest") else None,
             "arrived": self.saved.get("arrived"),
             "statistics": self.ids(),
+            "rate": self.tariff.get("rate"),
+            "standing": self.tariff.get("standing"),
+            "standing_included": self.included,
         }
 
     async def _range(self, start: datetime, end: datetime) -> tuple[Readings, Readings]:

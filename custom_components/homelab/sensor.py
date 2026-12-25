@@ -125,8 +125,10 @@ READ_AT = _s("last_reading", lambda d: d["time"], kind=Kind.TIMESTAMP, stat=None
 
 # No state class: the dated statistics are the history, and Home Assistant would otherwise keep a second, misdated one.
 GLOW_SENSORS = [
-    _s("gas_today", unit=UnitOfEnergy.KILO_WATT_HOUR, kind=Kind.ENERGY, stat=None, places=1, attrs=lambda d: {"use_statistic": d["statistics"]["energy"], "cost_statistic": d["statistics"].get("cost"), "latest": d["time"].isoformat() if d["time"] else None, "arrived": d["arrived"]}),
+    _s("gas_today", unit=UnitOfEnergy.KILO_WATT_HOUR, kind=Kind.ENERGY, stat=None, places=1, attrs=lambda d: {"use_statistic": d["statistics"]["energy"], "cost_statistic": d["statistics"]["cost"], "standing_statistic": None if d["standing_included"] else d["statistics"]["standing"], "latest": d["time"].isoformat() if d["time"] else None, "arrived": d["arrived"]}),
     _s("gas_cost_today", unit="GBP", kind=Kind.MONETARY, stat=None, places=2),
+    _s("rate", unit="GBP/kWh", stat=None, places=4),
+    _s("standing", unit="GBP/d", stat=None, places=4),
     READ_AT,
 ]
 

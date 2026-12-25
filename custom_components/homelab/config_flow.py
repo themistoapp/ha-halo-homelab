@@ -8,18 +8,19 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
+from homeassistant.helpers.selector import NumberSelector, NumberSelectorConfig, NumberSelectorMode, TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import AdsbClient, Fr24Client, HomeLabAuthError, HomeLabError, HomeLabNotFound, TailwindClient, WeatherClient, base_url
-from .const import ADSB, CONF_ADDRESS, CONF_EMAIL, CONF_FR24, CONF_KEY, CONF_PASSWORD, CONF_SOURCE, DOMAIN, GLOW, SOURCES, TAILWIND, TITLES, WEATHER
+from .const import ADSB, CONF_ADDRESS, CONF_EMAIL, CONF_FR24, CONF_KEY, CONF_PASSWORD, CONF_RATE, CONF_SOURCE, CONF_STANDING, DOMAIN, GLOW, SOURCES, TAILWIND, TITLES, WEATHER
 from .glow import GlowClient
 
+PENCE = NumberSelector(NumberSelectorConfig(min=0, max=1000, step="any", mode=NumberSelectorMode.BOX, unit_of_measurement="p"))
 SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 def _schema(source: str) -> vol.Schema:
     if source == GLOW:
-        return vol.Schema({vol.Required(CONF_EMAIL): TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL)), vol.Required(CONF_PASSWORD): SECRET})
+        return vol.Schema({vol.Required(CONF_EMAIL): TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL)), vol.Required(CONF_PASSWORD): SECRET, vol.Optional(CONF_RATE): PENCE, vol.Optional(CONF_STANDING): PENCE})
     fields: dict[Any, Any] = {vol.Required(CONF_ADDRESS): TextSelector()}
     if source == ADSB:
         fields[vol.Optional(CONF_FR24)] = TextSelector()

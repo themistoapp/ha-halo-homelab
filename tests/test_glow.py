@@ -25,7 +25,7 @@ class Glow:
 
     def __init__(self, mock):
         self.until, self.missing, self.auths, self.tokens, self.spans, self.fail_before = NOW - timedelta(minutes=40), set(), 0, {f"t{n}" for n in range(99)}, [], None
-        self.gas = True
+        self.gas, self.cost, self.tariff = True, 4, {}
         mock.post(f"{URL}/auth", side_effect=self.auth)
         mock.get(re.compile(re.escape(URL) + "/(virtualentity|resource).*"), side_effect=self.get)
 
@@ -46,6 +46,8 @@ class Glow:
         if path.startswith("virtualentity"):
             gas = [{"resourceId": "aa-1", "classifier": "gas.consumption"}, {"resourceId": "aa-2", "classifier": "gas.consumption.cost"}]
             return self.reply(method, url, json={"resources": [{"resourceId": "e", "classifier": "electricity.consumption"}, *(gas if self.gas else [])]})
+        if path.endswith("tariff"):
+            return self.reply(method, url, json={"data": [{"currentRates": self.tariff}] if self.tariff else []})
         if path.endswith("catchup"):
             return self.reply(method, url, 500, {})
         t, end = (datetime.fromisoformat(url.query[k]).replace(tzinfo=UTC) for k in ("from", "to"))
@@ -54,7 +56,7 @@ class Glow:
         self.spans.append(end - t)
         rows, cost = [], "aa-2" in path
         while t <= end:
-            rows.append([int(t.timestamp()), (4 if cost else 0.5) if FIRST <= t < self.until and t not in self.missing else None])
+            rows.append([int(t.timestamp()), ((self.cost(t) if callable(self.cost) else self.cost) if cost else 0.5) if FIRST <= t < self.until and t not in self.missing else None])
             t += timedelta(minutes=30)
         return self.reply(method, url, json={"units": "pence" if cost else "kWh", "data": rows})
 
@@ -176,3 +178,35 @@ async def test_can_enter_another_sign_in(hass, glow):
     for choice in ("glow", "glow"):
         flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"next_step_id": choice})
     assert (flow["type"], flow["step_id"]) == (FlowResultType.FORM, "glow")
+
+
+def on(found, day):
+    return next((round(r["change"], 2) for d, r in found.items() if f"{d:%m-%d}" == day), None)
+
+
+@pytest.mark.parametrize("cost", [None, 0])
+async def test_works_out_missing_costs_once_there_is_a_price(hass, glow, freezer, cost):
+    glow.cost = cost
+    await add(hass)
+    assert not on(await rows(hass, "cost"), "06-10") and not await rows(hass, "standing")
+    glow.tariff = {"rate": "8", "standingCharge": 30}
+    await later(hass, freezer, timedelta(minutes=31))
+    costs, standing = await rows(hass, "cost"), await rows(hass, "standing")
+    assert (on(costs, "07-09"), on(costs, "06-10")) == (1.92, 1.92)
+    assert {round(r["change"], 2) for r in standing.values()} == {0.3} and len(standing) == 46
+    assert float(hass.states.get("sensor.gas_meter_standing_charge").state) == 0.3
+    assert float(hass.states.get("sensor.gas_meter_unit_rate").state) == 0.08
+
+
+async def test_typed_prices(hass, glow):
+    glow.cost = None
+    await add(hass, {**LOGIN, "rate": 10, "standing": 25})
+    assert (on(await rows(hass, "cost"), "07-09"), on(await rows(hass, "standing"), "07-09")) == (2.4, 0.25)
+
+
+async def test_standing_charge_already_in_the_cost(hass, glow):
+    glow.tariff = {"rate": 8, "standingCharge": 30}
+    glow.cost = lambda t: 34 if dt_util.as_local(t).strftime("%H:%M") == "00:00" else 4
+    await add(hass)
+    assert on(await rows(hass, "cost"), "07-09") == 2.22 and not await rows(hass, "standing")
+    assert hass.states.get("sensor.gas_meter_gas_today").attributes["standing_statistic"] is None

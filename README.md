@@ -61,7 +61,10 @@ For a UK smart gas meter that shows in Hildebrand's **Bright** app. Enter the em
   from midnight to midnight whenever the readings arrive.
 - **Energy dashboard:** choose the statistics **Gas use** and **Gas cost**. Remove any other sensor for the same
   meter there, or the gas is counted twice.
-- **Cost** is what Glow gives. Whether it includes the standing charge isn't confirmed; compare a day with the Bright app.
+- **Cost** is what Glow gives. Where it gives none, it is worked out from the unit rate. The rate and the **standing
+  charge** come from Glow too; if it has neither, choose **Reconfigure** and type them in. Past days without a cost
+  of their own use the present price, so they are approximate if it has changed.
+- **Standing charge** is a statistic of its own, once a day. If Glow's costs already include it, it isn't added again.
 - [Halo Cards](https://github.com/themistoapp/halo-cards)' NSP Usage card finds this meter by itself.
 
 ## Tailwind

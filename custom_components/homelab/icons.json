@@ -113,6 +113,12 @@
       },
       "gas_today": {
         "default": "mdi:fire"
+      },
+      "rate": {
+        "default": "mdi:cash"
+      },
+      "standing": {
+        "default": "mdi:cash-clock"
       }
     }
   }

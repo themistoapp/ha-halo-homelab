@@ -9,6 +9,8 @@ CONF_ADDRESS = "address"
 CONF_KEY = "key"
 CONF_EMAIL = "email"
 CONF_PASSWORD = "password"
+CONF_RATE = "rate"
+CONF_STANDING = "standing"
 
 ADSB = "adsb"
 CONF_FR24 = "fr24"

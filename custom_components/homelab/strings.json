@@ -57,11 +57,15 @@
         "description": "Reads a UK smart gas meter through your Bright app account, with up to 13 months of history.",
         "data": {
           "email": "Email",
-          "password": "Password"
+          "password": "Password",
+          "rate": "Unit rate, pence per kWh (optional)",
+          "standing": "Standing charge, pence per day (optional)"
         },
         "data_description": {
           "email": "The one you sign in to the Bright app with.",
-          "password": "Kept in Home Assistant, and sent only to Hildebrand."
+          "password": "Kept in Home Assistant, and sent only to Hildebrand.",
+          "rate": "Only needed if Hildebrand has no price for your gas. Include VAT.",
+          "standing": "The same."
         }
       },
       "reconfigure": {
@@ -71,7 +75,9 @@
           "key": "Key or token",
           "fr24": "FR24 feeder address (optional)",
           "email": "Email",
-          "password": "Password"
+          "password": "Password",
+          "rate": "Unit rate, pence per kWh (optional)",
+          "standing": "Standing charge, pence per day (optional)"
         }
       },
       "reauth_confirm": {
@@ -80,7 +86,9 @@
           "address": "Address",
           "key": "Key or token",
           "email": "Email",
-          "password": "Password"
+          "password": "Password",
+          "rate": "Unit rate, pence per kWh (optional)",
+          "standing": "Standing charge, pence per day (optional)"
         }
       }
     },
@@ -274,6 +282,12 @@
       },
       "gas_cost_today": {
         "name": "Gas cost today"
+      },
+      "rate": {
+        "name": "Unit rate"
+      },
+      "standing": {
+        "name": "Standing charge"
       }
     }
   }
