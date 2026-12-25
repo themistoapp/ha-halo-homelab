@@ -89,6 +89,27 @@
       },
       "started": {
         "default": "mdi:clock-start"
+      },
+      "peak": {
+        "default": "mdi:signal-variant"
+      },
+      "gain": {
+        "default": "mdi:tune-vertical"
+      },
+      "ppm": {
+        "default": "mdi:sine-wave"
+      },
+      "cpu": {
+        "default": "mdi:chip"
+      },
+      "dropped": {
+        "default": "mdi:water-off"
+      },
+      "fr24_aircraft": {
+        "default": "mdi:airplane"
+      },
+      "fr24_since": {
+        "default": "mdi:clock-start"
       }
     }
   }

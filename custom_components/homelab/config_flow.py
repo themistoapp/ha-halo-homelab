@@ -10,15 +10,17 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
-from .api import AdsbClient, HomeLabAuthError, HomeLabError, HomeLabNotFound, TailwindClient, WeatherClient, base_url
-from .const import ADSB, CONF_ADDRESS, CONF_KEY, CONF_SOURCE, DOMAIN, SOURCES, TAILWIND, TITLES, WEATHER
+from .api import AdsbClient, Fr24Client, HomeLabAuthError, HomeLabError, HomeLabNotFound, TailwindClient, WeatherClient, base_url
+from .const import ADSB, CONF_ADDRESS, CONF_FR24, CONF_KEY, CONF_SOURCE, DOMAIN, SOURCES, TAILWIND, TITLES, WEATHER
 
 SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
 def _schema(source: str) -> vol.Schema:
     fields: dict[Any, Any] = {vol.Required(CONF_ADDRESS): TextSelector()}
-    if source != ADSB:
+    if source == ADSB:
+        fields[vol.Optional(CONF_FR24)] = TextSelector()
+    else:
         fields[vol.Optional(CONF_KEY)] = SECRET
     return vol.Schema(fields)
 
@@ -71,6 +73,11 @@ class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             if source == ADSB:
                 await AdsbClient(session, data[CONF_ADDRESS]).aircraft()
+                if data.get(CONF_FR24):
+                    try:
+                        await Fr24Client(session, data[CONF_FR24]).status()
+                    except HomeLabError:
+                        return {CONF_FR24: "no_feeder"}
             elif source == WEATHER:
                 await WeatherClient(session, data[CONF_ADDRESS], data.get(CONF_KEY)).current()
             else:

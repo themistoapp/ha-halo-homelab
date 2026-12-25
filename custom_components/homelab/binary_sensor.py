@@ -6,7 +6,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass, Bina
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import ADSB, CONF_SOURCE, WEATHER
+from .const import ADSB, CONF_FR24, CONF_SOURCE, WEATHER
 from .coordinator import HomeLabEntry, TailwindCoordinator
 from .entity import HomeLabEntity
 
@@ -21,9 +21,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: HomeLabEntry, async_add_
         coordinator.each_board(lambda board: async_add_entities([HomeLabBinarySensor(coordinator, describe("online"), board)]))
     else:
         async_add_entities([HomeLabBinarySensor(coordinator, describe(KEYS[source]))])
+        if entry.data.get(CONF_FR24):
+            async_add_entities([FeederBinarySensor(coordinator, describe("fr24"))])
 
 
 class HomeLabBinarySensor(HomeLabEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         return self.source_data.get(self.entity_description.key)
+
+
+class FeederBinarySensor(HomeLabBinarySensor):
+    @property
+    def is_on(self) -> bool | None:
+        return self.source_data["fr24"]["connected"]

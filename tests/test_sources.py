@@ -205,3 +205,30 @@ async def test_refused_key_asks_again(hass, aioclient_mock):
     result = await hass.config_entries.flow.async_configure(flows[0]["flow_id"], {"address": HOST, "key": "new"})
     await hass.async_block_till_done()
     assert result["reason"] == "reauth_successful" and entry.data["key"] == "new"
+
+
+async def test_fr24_feeder(hass, aioclient_mock, clock):
+    serve(aioclient_mock)
+    aioclient_mock.get("http://10.0.0.2:8754/monitor.json", json={"feed_status": "connected", "feed_num_ac_tracked": "2"})
+    aioclient_mock.get("http://10.0.0.3:8754/monitor.json", json={"something": "else"})
+    wrong = await add(hass, "adsb", {"address": HOST, "fr24": "10.0.0.3"})
+    assert wrong["errors"] == {"fr24": "no_feeder"}
+    # The port can be left out.
+    assert (await add(hass, "adsb", {"address": HOST, "fr24": "10.0.0.2"}))["type"] is FlowResultType.CREATE_ENTRY
+    assert hass.states.get("binary_sensor.ads_b_receiver_fr24_feeder").state == "on"
+    assert hass.states.get("sensor.ads_b_receiver_fr24_aircraft").state == "2"
+    assert hass.states.get("sensor.ads_b_receiver_gain").state == "42.1"
+    assert hass.states.get("sensor.ads_b_receiver_aircraft").attributes["fr24"]["status"] == "connected"
+    # The feeder stopping leaves the receiver alone.
+    serve(aioclient_mock)
+    aioclient_mock.get("http://10.0.0.2:8754/monitor.json", exc=TimeoutError())
+    await later(hass, clock, seconds=20)
+    assert hass.states.get("binary_sensor.ads_b_receiver_fr24_feeder").state == "off"
+    assert hass.states.get("sensor.ads_b_receiver_aircraft").state == "2"
+
+
+async def test_no_feeder_by_default(hass, aioclient_mock):
+    serve(aioclient_mock)
+    await add(hass, "adsb", {"address": HOST})
+    assert hass.states.get("binary_sensor.ads_b_receiver_fr24_feeder") is None
+    assert hass.states.get("sensor.ads_b_receiver_aircraft").attributes["fr24"] is None

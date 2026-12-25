@@ -21,11 +21,13 @@ def test_snapshot():
     assert (s["messages_per_second"], s["positions_per_second"], s["strong"]) == (400, 50.0, 2.5)
     assert (s["closest"]["flight"], s["military"], s["helicopters"], s["common_type"]) == ("TST1", 1, 1, "A320")
     assert s["highest"]["value"] == 7200
+    assert [s[k] for k in ("peak", "gain", "ppm", "cpu", "dropped")] == [-2.1, 42.1, -1.3, 14.0, 1.0]
 
 
 def test_empty_and_odd_data():
     s = snapshot({"aircraft": []}, {})
     assert s["count"] == 0 and s["closest"] is None and s["messages_per_second"] is None and s["planes"] == []
+    assert [s[k] for k in ("peak", "gain", "ppm", "cpu", "dropped")] == [None] * 5
     s = snapshot({"now": 2, "aircraft": [{"hex": "abc", "seen": 1, "r_dst": 4, "track": None, "baro_rate": None}, "junk"]}, {"last1min": {"start": 5, "end": 5, "messages": 9}})
     assert s["count"] == 1 and s["planes"][0]["climb"] == 0 and s["radar"] == [] and s["messages_per_second"] is None
 
@@ -47,3 +49,18 @@ def test_logbook_days_hours_and_records():
     v = log.view(tomorrow)
     assert (v["seen_today"], v["furthest_today"]["distance"], v["record"]["distance"], v["new_types"]) == (1, 20, 30, ["A388"])
     assert len(v["hours"]) == 24 and sum(1 for h in v["hours"] if h) == 1
+
+
+def test_feeder_connection():
+    log, on = Logbook(), {"feed_status": "connected", "feed_num_ac_tracked": "23"}
+    first = log.feeder(on, AT)
+    assert (first["status"], first["aircraft"], first["since"]) == ("connected", 23, int(AT.timestamp()))
+    # One missed answer isn't a new connection, nor is a restart of Home Assistant.
+    assert log.feeder(None, AT + timedelta(minutes=2)) == {"status": "no answer", "connected": False, "aircraft": None, "since": None}
+    log = Logbook(log.save())
+    assert log.feeder(on, AT + timedelta(minutes=5))["since"] == first["since"]
+    # Being disconnected is, and so is a long silence.
+    assert log.feeder({"feed_status": "disconnected"}, AT + timedelta(minutes=6))["status"] == "disconnected"
+    again = AT + timedelta(minutes=7)
+    assert log.feeder({"feed_status": "connected", "feed_num_ac_tracked": ""}, again) == {"status": "connected", "connected": True, "aircraft": None, "since": int(again.timestamp())}
+    assert log.feeder(on, AT + timedelta(hours=2))["since"] == int((AT + timedelta(hours=2)).timestamp())

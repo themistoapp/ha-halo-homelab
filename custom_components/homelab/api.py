@@ -81,6 +81,26 @@ class AdsbClient:
             return {}
 
 
+def feeder_url(address: str) -> str:
+    """The feeder's own page is always on port 8754, so the port can be left out."""
+    url = base_url(address)
+    return url if ":" in url.split("://", 1)[1] or url.startswith("https://") else f"{url}:8754"
+
+
+class Fr24Client:
+    """The status page of Flightradar24's feeder."""
+
+    def __init__(self, session: ClientSession, address: str) -> None:
+        self._session = session
+        self._base = feeder_url(address)
+
+    async def status(self) -> dict[str, Any]:
+        data = await get_json(self._session, f"{self._base}/monitor.json")
+        if "feed_status" not in data:
+            raise HomeLabError("That address isn't an FR24 feeder")
+        return data
+
+
 class WeatherClient:
     """The station's weather_* functions, on a Supabase REST API."""
 

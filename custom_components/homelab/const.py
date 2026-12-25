@@ -9,6 +9,7 @@ CONF_ADDRESS = "address"
 CONF_KEY = "key"
 
 ADSB = "adsb"
+CONF_FR24 = "fr24"
 WEATHER = "weather"
 TAILWIND = "tailwind"
 SOURCES = [ADSB, WEATHER, TAILWIND]

@@ -13,10 +13,12 @@
         "title": "ADS-B receiver",
         "description": "Reads a receiver running readsb, such as ultrafeeder or tar1090.",
         "data": {
-          "address": "Address"
+          "address": "Address",
+          "fr24": "FR24 feeder address (optional)"
         },
         "data_description": {
-          "address": "Where its map opens, such as 192.168.0.10:8080."
+          "address": "Where its map opens, such as 192.168.0.10:8080.",
+          "fr24": "Where the Flightradar24 feeder's own page opens, such as 192.168.0.10:8754. Adds whether it is connected."
         }
       },
       "weather": {
@@ -45,7 +47,8 @@
         "title": "Change {source}",
         "data": {
           "address": "Address",
-          "key": "Key or token"
+          "key": "Key or token",
+          "fr24": "FR24 feeder address (optional)"
         }
       },
       "reauth_confirm": {
@@ -59,7 +62,8 @@
     "error": {
       "cannot_connect": "No usable answer from that address. Check it opens in a browser on your home network.",
       "invalid_auth": "That key or token was refused.",
-      "too_old": "This Tailwind has no diagnostics yet. Update it, or leave the token empty."
+      "too_old": "This Tailwind has no diagnostics yet. Update it, or leave the token empty.",
+      "no_feeder": "No FR24 feeder answered at that address. Its page is usually on port 8754."
     },
     "abort": {
       "already_configured": "That address is already set up.",
@@ -77,6 +81,9 @@
       },
       "online": {
         "name": "Online"
+      },
+      "fr24": {
+        "name": "FR24 feeder"
       }
     },
     "image": {
@@ -213,6 +220,27 @@
       },
       "started": {
         "name": "Running since"
+      },
+      "peak": {
+        "name": "Peak signal"
+      },
+      "gain": {
+        "name": "Gain"
+      },
+      "ppm": {
+        "name": "Tuning error"
+      },
+      "cpu": {
+        "name": "Processor use"
+      },
+      "dropped": {
+        "name": "Dropped samples"
+      },
+      "fr24_aircraft": {
+        "name": "FR24 aircraft"
+      },
+      "fr24_since": {
+        "name": "FR24 connected since"
       }
     }
   }

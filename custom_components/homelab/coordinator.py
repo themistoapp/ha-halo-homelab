@@ -17,11 +17,12 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .adsb import Logbook, snapshot
-from .api import AdsbClient, HomeLabAuthError, HomeLabError, TailwindClient, WeatherClient
+from .api import AdsbClient, Fr24Client, HomeLabAuthError, HomeLabError, TailwindClient, WeatherClient
 from .const import (
     ADSB,
     ADSB_MAX_AGE,
     CONF_ADDRESS,
+    CONF_FR24,
     CONF_KEY,
     CONF_SOURCE,
     DAILY_EVERY,
@@ -69,6 +70,7 @@ class AdsbCoordinator(HomeLabCoordinator):
     def __init__(self, hass: HomeAssistant, entry: HomeLabEntry) -> None:
         super().__init__(hass, entry)
         self.client = AdsbClient(self.session, entry.data[CONF_ADDRESS])
+        self.feeder = Fr24Client(self.session, entry.data[CONF_FR24]) if entry.data.get(CONF_FR24) else None
         self.store = logbook_store(hass, entry.entry_id)
         self.log = Logbook()
 
@@ -76,7 +78,7 @@ class AdsbCoordinator(HomeLabCoordinator):
         self.log = Logbook(await self.store.async_load())
 
     async def _fetch(self) -> dict[str, Any]:
-        aircraft = await self.client.aircraft()
+        aircraft, feeder = await asyncio.gather(self.client.aircraft(), self._feeder())
         data = snapshot(aircraft, await self.client.stats())
         now = dt_util.now()
         # A receiver that has stopped keeps serving its last file.
@@ -85,7 +87,16 @@ class AdsbCoordinator(HomeLabCoordinator):
             self.log.add(data["heard"], now)
             self.store.async_delay_save(self.log.save, SAVE_AFTER)
         del data["heard"]
+        data["fr24"] = self.log.feeder(feeder, now) if self.feeder else None
         return {**data, **self.log.view(now)}
+
+    async def _feeder(self) -> dict[str, Any] | None:
+        """A feeder that is off mustn't take the receiver's figures with it."""
+        try:
+            return await self.feeder.status() if self.feeder else None
+        except HomeLabError as err:
+            _LOGGER.debug("No answer from the FR24 feeder: %s", err)
+            return None
 
     async def async_stop(self) -> None:
         await self.store.async_save(self.log.save())

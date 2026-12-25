@@ -4,7 +4,7 @@ Brings things you run at home into Home Assistant, each set up from a form with 
 
 | Source | What it reads | What you get |
 |---|---|---|
-| **ADS-B receiver** | readsb's own files, as ultrafeeder and tar1090 serve them | Aircraft now, seen today, furthest today and ever, closest, highest, fastest, military, helicopters, new types, and receiver health |
+| **ADS-B receiver** | readsb's own files, as ultrafeeder and tar1090 serve them | Aircraft now, seen today, furthest today and ever, closest, highest, fastest, military, helicopters, new types, and receiver health (signal, noise, gain, dropped samples). Optionally, whether your FR24 feeder is connected |
 | **Weather station** | A Supabase API with `weather_current` and `weather_daily` functions | Temperature with today's high and low, humidity, pressure and its trend, wind, gusts and rain |
 | **Tailwind** | A Tailwind server | How many boards are online and, with its diagnostics token, the server's version and a picture of each board's panel, its cards, firmware, Wi-Fi strength, running time and last contact |
 
@@ -26,13 +26,19 @@ Enter the address where the receiver's map opens. It is read every 15 seconds.
 
 - **Seen today**, the hourly counts and the records are kept by this integration, so they start
   when you add it. They are saved every five minutes and when Home Assistant restarts.
+- **FR24 feeder** is optional: enter the address of the feeder's own page (port 8754) to get whether it
+  is connected, since when, and how many aircraft it is tracking. *Connected since* is counted from when
+  this integration first saw it connected. If the feeder stops, the receiver's figures carry on. To add
+  it later, choose **Reconfigure** on the receiver.
+- **Gain**, **tuning error**, **processor use** and **dropped samples** come from readsb's `stats.json`,
+  and stay unknown where the receiver doesn't publish them.
 - **Furthest** counts only aircraft your own receiver heard sending their position, not estimated
   or shared ones.
 - Distances need the receiver's location to be set in readsb.
 - **New types today** lists aircraft types never heard before. It starts on the second day, as
   everything is new on the first.
 
-The *Aircraft* sensor also carries the nearest aircraft and a small radar for the NSP Flights card
+The *Aircraft* sensor also carries the figures for the NSP Flights card
 in [Halo Cards](https://github.com/themistoapp/halo-cards).
 
 ## Weather station

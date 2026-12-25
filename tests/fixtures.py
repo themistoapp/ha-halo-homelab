@@ -9,8 +9,8 @@ def plane(i, **more):
 
 
 STATS = {
-    "last1min": {"start": 100.0, "end": 160.0, "messages_valid": 24000, "position_count_total": 3000, "local": {"signal": -14.2, "noise": -31.0, "accepted": [19000, 1000], "strong_signals": 500}},
-    "last15min": {"max_distance": 231500}, "total": {"start": 1798000000.0, "max_distance": 372000},
+    "last1min": {"start": 100.0, "end": 160.0, "messages_valid": 24000, "position_count_total": 3000, "local": {"signal": -14.2, "noise": -31.0, "accepted": [19000, 1000], "strong_signals": 500, "peak_signal": -2.1}, "cpu": {"demod": 6000, "reader": 1200, "background": 1200}},
+    "gain_db": 42.1, "estimated_ppm": -1.3, "last15min": {"max_distance": 231500, "local": {"samples_processed": 99000, "samples_dropped": 1000, "samples_lost": 0}}, "total": {"start": 1798000000.0, "max_distance": 372000},
 }  # fmt: skip
 WEATHER = {
     "time": "2026-12-24T16:57:00Z", "online": True, "temperature_c": 14.4, "humidity_pct": 79, "pressure_hpa": 1021.5, "wind_kmh": 5.2, "wind_gust_kmh": 18.4, "wind_direction_deg": 0, "wind_direction": "N",

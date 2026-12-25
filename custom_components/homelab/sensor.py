@@ -26,7 +26,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import ADSB, CONF_SOURCE, WEATHER
+from .const import ADSB, CONF_FR24, CONF_SOURCE, WEATHER
 from .coordinator import HomeLabEntry, TailwindCoordinator
 from .entity import HomeLabEntity
 
@@ -66,7 +66,7 @@ HEALTH: dict[str, Any] = {"entity_category": EntityCategory.DIAGNOSTIC}
 # Everything the Halo flights card reads, on the one sensor. None of it is recorded: the other sensors keep the history.
 CARD = [
     "receiver_now", "receiving", "with_position", "messages_per_second", "positions_per_second", "range", "range_best", "planes", "radar", "seen_today", "hours", "busiest_hour",
-    "furthest_today", "record", "new_types", "closest", "highest", "fastest", "military", "helicopters", "common_type", "signal", "noise", "strong", "since",
+    "furthest_today", "record", "new_types", "closest", "highest", "fastest", "military", "helicopters", "common_type", "signal", "noise", "strong", "since", "peak", "gain", "ppm", "cpu", "dropped", "fr24",
 ]
 
 ADSB_SENSORS = [
@@ -86,7 +86,17 @@ ADSB_SENSORS = [
     _s("signal", unit="dBFS", places=1, **HEALTH),
     _s("noise", unit="dBFS", places=1, **HEALTH),
     _s("strong", unit=PERCENTAGE, places=1, **HEALTH),
+    _s("peak", unit="dBFS", places=1, **HEALTH),
+    _s("gain", unit="dB", places=1, **HEALTH),
+    _s("ppm", unit="ppm", places=1, **HEALTH),
+    _s("cpu", unit=PERCENTAGE, places=0, **HEALTH),
+    _s("dropped", unit=PERCENTAGE, places=1, **HEALTH),
     _s("since", lambda d: dt_util.utc_from_timestamp(int(d["since"])) if d["since"] else None, kind=Kind.TIMESTAMP, stat=None, **HEALTH),
+]
+# Only with the feeder's address.
+FEEDER_SENSORS = [
+    _s("fr24_aircraft", _pick("fr24", "aircraft"), "aircraft"),
+    _s("fr24_since", lambda d: dt_util.utc_from_timestamp(d["fr24"]["since"]) if d["fr24"]["since"] else None, kind=Kind.TIMESTAMP, stat=None, **HEALTH),
 ]
 
 WEATHER_SENSORS = [
@@ -130,7 +140,7 @@ BOARD_SENSORS = [
 async def async_setup_entry(hass: HomeAssistant, entry: HomeLabEntry, async_add_entities: AddConfigEntryEntitiesCallback) -> None:
     coordinator, source = entry.runtime_data, entry.data[CONF_SOURCE]
     if source == ADSB:
-        async_add_entities([AircraftSensor(coordinator, ADSB_SENSORS[0]), *(HomeLabSensor(coordinator, d) for d in ADSB_SENSORS[1:])])
+        async_add_entities([AircraftSensor(coordinator, ADSB_SENSORS[0]), *(HomeLabSensor(coordinator, d) for d in [*ADSB_SENSORS[1:], *(FEEDER_SENSORS if entry.data.get(CONF_FR24) else [])])])
     elif source == WEATHER:
         async_add_entities([*(WeatherSensor(coordinator, d) for d in WEATHER_SENSORS), HomeLabSensor(coordinator, READ_AT)])
     elif isinstance(coordinator, TailwindCoordinator):

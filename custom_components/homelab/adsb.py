@@ -8,6 +8,8 @@ from typing import Any
 
 URGENT = {"7500", "7600", "7700"}
 HOUR = 3600
+# A feeder that misses a reading or two, or a restart of Home Assistant, is still the same connection.
+FEEDER_GAP = 600
 
 
 def _num(value: Any) -> float | None:
@@ -52,6 +54,12 @@ def snapshot(aircraft: dict[str, Any], stats: dict[str, Any]) -> dict[str, Any]:
         metres = _num((stats.get(period) or {}).get("max_distance"))
         return metres or None
 
+    # Every part of readsb's processor time over the last minute, in milliseconds.
+    busy = [n for n in (minute.get("cpu") or {}).values() if _num(n) is not None]
+    samples = (stats.get("last15min") or {}).get("local") or {}
+    lost = [n for n in (_num(samples.get("samples_dropped")), _num(samples.get("samples_lost"))) if n is not None]
+    total = (_num(samples.get("samples_processed")) or 0) + sum(lost)
+
     return {
         "heard": heard,
         "count": len(heard),
@@ -64,6 +72,11 @@ def snapshot(aircraft: dict[str, Any], stats: dict[str, Any]) -> dict[str, Any]:
         "signal": _num(local.get("signal")),
         "noise": _num(local.get("noise")),
         "strong": round(100 * strong / accepted, 1) if strong is not None and accepted else None,
+        "peak": _num(local.get("peak_signal")),
+        "gain": _num(stats.get("gain_db")),
+        "ppm": _num(stats.get("estimated_ppm")),
+        "cpu": round(sum(busy) / seconds / 10, 1) if busy and seconds > 0 else None,
+        "dropped": round(100 * sum(lost) / total, 2) if lost and total else None,
         "since": _num((stats.get("total") or {}).get("start")) or None,
         "closest": {"value": located[0]["r_dst"], "flight": _name(located[0]), "type": located[0].get("t")} if located else None,
         "highest": _best(heard, "alt_baro"),
@@ -101,11 +114,14 @@ class Logbook:
         self.types: set[str] = set(s.get("types", []))
         self.new_types: list[str] = s.get("new_types", [])
         self.started: str = s.get("started", "")
+        self.feeder_since: int = s.get("feeder_since", 0)
+        self.feeder_at: int = s.get("feeder_at", 0)
 
     def save(self) -> dict[str, Any]:
         return {
             "day": self.day, "seen": sorted(self.seen), "hour": self.hour, "hour_seen": sorted(self.hour_seen), "hours": {str(k): v for k, v in self.hours.items()},
             "furthest": self.furthest, "record": self.record, "types": sorted(self.types), "new_types": self.new_types, "started": self.started,
+            "feeder_since": self.feeder_since, "feeder_at": self.feeder_at,
         }
 
     def add(self, heard: list[dict[str, Any]], now: datetime) -> None:
@@ -137,6 +153,25 @@ class Logbook:
                 # On the first day everything is new, which says nothing.
                 if day != self.started:
                     self.new_types.append(kind)
+
+    def feeder(self, answer: dict[str, Any] | None, now: datetime) -> dict[str, Any]:
+        """The FR24 feeder's state, and since when it has been seen connected. `answer` is None when it didn't give one."""
+        at = int(now.timestamp())
+        connected = bool(answer) and answer.get("feed_status") == "connected"
+        if connected:
+            if not self.feeder_since or at - self.feeder_at > FEEDER_GAP:
+                self.feeder_since = at
+            self.feeder_at = at
+        elif answer:
+            self.feeder_since = 0
+        try:
+            tracked = int(answer["feed_num_ac_tracked"]) if connected else None
+        except (KeyError, TypeError, ValueError):
+            tracked = None
+        return {
+            "status": "connected" if connected else "disconnected" if answer else "no answer", "connected": connected,
+            "aircraft": tracked, "since": self.feeder_since if connected else None,
+        }
 
     def view(self, now: datetime) -> dict[str, Any]:
         hour = int(now.timestamp()) // HOUR * HOUR
