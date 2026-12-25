@@ -8,7 +8,7 @@ from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.statistics import statistics_during_period
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMockResponse
 
@@ -153,3 +153,26 @@ async def test_form_errors(hass, glow):
     assert (await add(hass, {**LOGIN, "password": "no"}))["errors"] == {"password": "invalid_auth"}
     glow.gas = False
     assert (await add(hass))["errors"] == {"base": "no_gas"}
+
+
+@pytest.mark.parametrize("password", ["pw", "old"])
+async def test_copies_the_other_integrations_sign_in(hass, glow, password):
+    MockConfigEntry(domain="hildebrandglow_dcc", data={"username": "me@example.com", "password": password}).add_to_hass(hass)
+    step = hass.config_entries.flow.async_configure
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    flow = await step(flow["flow_id"], {"next_step_id": "glow"})
+    assert (flow["type"], flow["step_id"]) == (FlowResultType.MENU, "glow_found")
+    flow = await step(flow["flow_id"], {"next_step_id": "glow_copy"})
+    if password == "old":
+        assert (flow["step_id"], flow["errors"]) == ("glow", {"password": "invalid_auth"})
+        flow = await step(flow["flow_id"], LOGIN)
+    assert flow["type"] is FlowResultType.CREATE_ENTRY and flow["data"] == {"source": "glow", **LOGIN}
+    await settle(hass)
+
+
+async def test_can_enter_another_sign_in(hass, glow):
+    MockConfigEntry(domain="hildebrandglow_dcc", data={"username": "a", "password": "b"}).add_to_hass(hass)
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    for choice in ("glow", "glow"):
+        flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"next_step_id": choice})
+    assert (flow["type"], flow["step_id"]) == (FlowResultType.FORM, "glow")

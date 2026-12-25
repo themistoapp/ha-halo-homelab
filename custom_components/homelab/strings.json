@@ -44,6 +44,14 @@
           "key": "Adds the server's version and each board's firmware, Wi-Fi strength and cards. Enter the token itself, not its hash."
         }
       },
+      "glow_found": {
+        "title": "Gas meter (Hildebrand Glow)",
+        "description": "Home Assistant already has a Bright sign-in, from the Hildebrand Glow (DCC) integration.",
+        "menu_options": {
+          "glow_copy": "Use that sign-in",
+          "glow": "Enter another"
+        }
+      },
       "glow": {
         "title": "Gas meter (Hildebrand Glow)",
         "description": "Reads a UK smart gas meter through your Bright app account, with up to 13 months of history.",

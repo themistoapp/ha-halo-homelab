@@ -30,6 +30,7 @@ def _schema(source: str) -> vol.Schema:
 
 class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+    _offered = False
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="user", menu_options=SOURCES)
@@ -44,7 +45,23 @@ class HomeLabConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self._source_step("tailwind", "tailwind", user_input)
 
     async def async_step_glow(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None and not self._offered and self._other_glow():
+            self._offered = True
+            return await self.async_step_glow_found()
         return await self._source_step("glow", "glow", user_input)
+
+    async def async_step_glow_found(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="glow_found", menu_options=["glow_copy", "glow"])
+
+    async def async_step_glow_copy(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._source_step("glow", "glow", self._other_glow())
+
+    def _other_glow(self) -> dict[str, str] | None:
+        """The sign-in the Hildebrand Glow (DCC) integration already has. Only used if chosen."""
+        for entry in self.hass.config_entries.async_entries("hildebrandglow_dcc"):
+            if entry.data.get("username") and entry.data.get("password"):
+                return {CONF_EMAIL: entry.data["username"], CONF_PASSWORD: entry.data["password"]}
+        return None
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._source_step("reconfigure", self._get_reconfigure_entry().data[CONF_SOURCE], user_input)

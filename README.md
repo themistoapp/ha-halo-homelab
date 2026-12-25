@@ -52,7 +52,8 @@ station's Wi-Fi signal, running time and version. Until then those three are unk
 
 ## Gas meter
 
-For a UK smart gas meter that shows in Hildebrand's **Bright** app. Enter the email and password you use there.
+For a UK smart gas meter that shows in Hildebrand's **Bright** app. Enter the email and password you use there. If the
+*Hildebrand Glow (DCC)* integration is set up, HomeLab offers to copy its sign-in instead.
 
 - **History:** it fills in up to 13 months the first time, in the background, then reads the last ten days every
   30 minutes. Late or missing readings are put right by themselves.
