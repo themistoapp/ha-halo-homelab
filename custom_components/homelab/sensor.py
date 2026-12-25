@@ -115,6 +115,10 @@ WEATHER_SENSORS = [
     _s("rain_last_hour", lambda d: d.get("rain_last_hour_mm"), MM, Kind.PRECIPITATION, None, 1),
     _s("rain_last_day", lambda d: d.get("rain_last_24h_mm"), MM, Kind.PRECIPITATION, None, 1),
     _s("rain_rate", lambda d: d.get("rain_rate_mm_h"), UnitOfVolumetricFlux.MILLIMETERS_PER_HOUR, Kind.PRECIPITATION_INTENSITY, places=1),
+    # About the station itself. Unknown until it reports them.
+    _s("wifi_signal", lambda d: d.get("wifi_rssi_dbm"), SIGNAL_STRENGTH_DECIBELS_MILLIWATT, Kind.SIGNAL_STRENGTH, places=0, **HEALTH),
+    _s("uptime", lambda d: d["uptime_s"] / 3600 if d.get("uptime_s") is not None else None, UnitOfTime.HOURS, Kind.DURATION, None, 0, **HEALTH),
+    _s("version", stat=None, **HEALTH),
 ]
 READ_AT = _s("last_reading", lambda d: d["time"], kind=Kind.TIMESTAMP, stat=None, **HEALTH)
 

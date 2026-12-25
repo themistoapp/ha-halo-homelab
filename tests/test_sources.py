@@ -207,6 +207,19 @@ async def test_refused_key_asks_again(hass, aioclient_mock):
     assert result["reason"] == "reauth_successful" and entry.data["key"] == "new"
 
 
+async def test_weather_station_itself(hass, aioclient_mock):
+    serve(aioclient_mock, weather={**WEATHER, "wifi_rssi_dbm": -63, "uptime_s": 1468800, "version": "1.4.0"})
+    await add(hass, "weather", {"address": HOST, "key": "anon"})
+    get = lambda k: hass.states.get(f"sensor.weather_station_{k}").state  # noqa: E731
+    assert (get("wi_fi_signal"), float(get("running_for")), get("version")) == ("-63", 408, "1.4.0")
+
+
+async def test_weather_station_that_says_nothing_of_itself(hass, aioclient_mock):
+    serve(aioclient_mock)
+    await add(hass, "weather", {"address": HOST, "key": "anon"})
+    assert [hass.states.get(f"sensor.weather_station_{k}").state for k in ("wi_fi_signal", "running_for", "version")] == ["unknown"] * 3
+
+
 async def test_fr24_feeder(hass, aioclient_mock, clock):
     serve(aioclient_mock)
     aioclient_mock.get("http://10.0.0.2:8754/monitor.json", json={"feed_status": "connected", "feed_num_ac_tracked": "2"})

@@ -5,7 +5,7 @@ Brings things you run at home into Home Assistant, each set up from a form with 
 | Source | What it reads | What you get |
 |---|---|---|
 | **ADS-B receiver** | readsb's own files, as ultrafeeder and tar1090 serve them | Aircraft now, seen today, furthest today and ever, closest, highest, fastest, military, helicopters, new types, and receiver health (signal, noise, gain, dropped samples). Optionally, whether your FR24 feeder is connected |
-| **Weather station** | A Supabase API with `weather_current` and `weather_daily` functions | Temperature with today's high and low, humidity, pressure and its trend, wind, gusts and rain |
+| **Weather station** | A Supabase API with `weather_current` and `weather_daily` functions | Temperature with today's high and low, humidity, pressure and its trend, wind, gusts and rain, and the station's own Wi-Fi, running time and version |
 | **Tailwind** | A Tailwind server | How many boards are online and, with its diagnostics token, the server's version and a picture of each board's panel, its cards, firmware, Wi-Fi strength, running time and last contact |
 
 It only reads. Nothing is changed on any of them.
@@ -45,6 +45,9 @@ in [Halo Cards](https://github.com/themistoapp/halo-cards).
 
 Enter the API's address and its public (anon) key. If no new reading arrives for 15 minutes the
 sensors become unavailable, so an old temperature never looks current.
+
+If `weather_current` also returns `wifi_rssi_dbm`, `uptime_s` (seconds) or `version`, they become the
+station's Wi-Fi signal, running time and version. Until then those three are unknown.
 
 ## Tailwind
 
