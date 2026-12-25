@@ -208,10 +208,10 @@ async def test_refused_key_asks_again(hass, aioclient_mock):
 
 
 async def test_weather_station_itself(hass, aioclient_mock):
-    serve(aioclient_mock, weather={**WEATHER, "wifi_rssi_dbm": -63, "uptime_s": 1468800, "version": "1.4.0"})
+    serve(aioclient_mock, weather={**WEATHER, "app_version": "1.0.0", "app_built_at": "2026-12-25T17:58:00Z", "uptime_s": 2241298, "app_uptime_s": 2, "wifi_signal_dbm": -89, "wifi_quality_pct": 30})
     await add(hass, "weather", {"address": HOST, "key": "anon"})
     get = lambda k: hass.states.get(f"sensor.weather_station_{k}").state  # noqa: E731
-    assert (get("wi_fi_signal"), float(get("running_for")), get("version")) == ("-63", 408, "1.4.0")
+    assert (get("wi_fi_signal"), int(float(get("running_for"))), get("version")) == ("-89", 622, "1.0.0")
 
 
 async def test_weather_station_that_says_nothing_of_itself(hass, aioclient_mock):

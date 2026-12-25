@@ -46,7 +46,7 @@ in [Halo Cards](https://github.com/themistoapp/halo-cards).
 Enter the API's address and its public (anon) key. If no new reading arrives for 15 minutes the
 sensors become unavailable, so an old temperature never looks current.
 
-If `weather_current` also returns `wifi_rssi_dbm`, `uptime_s` (seconds) or `version`, they become the
+If `weather_current` also returns `wifi_signal_dbm`, `uptime_s` (seconds) or `app_version`, they become the
 station's Wi-Fi signal, running time and version. Until then those three are unknown.
 
 ## Tailwind
